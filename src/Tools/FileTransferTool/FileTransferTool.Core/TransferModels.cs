@@ -75,7 +75,8 @@ public sealed class TransferLogItem
     public DateTime Time { get; init; } = DateTime.Now;
     public TransferLogKind Kind { get; init; }
     public string Message { get; init; } = "";
-    public string TimeText => Time.ToString("HH:mm:ss.fff");
+    /// <summary>记录会跨天保留（库里最多 5000 条，启动时读回），所以带上月日。</summary>
+    public string TimeText => Time.ToString("MM-dd HH:mm:ss.fff");
     public string Tag => Kind.ToString();
 }
 

@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using SerialMcpTool.Core;
 using Toolkit.Shell;
 using Toolkit.Shell.Mcp;
+using Toolkit.Shell.Storage;
 
 namespace SerialMcpTool.Ui.ViewModels;
 
@@ -69,18 +70,81 @@ public partial class SerialMcpViewModel : ObservableObject
     /// <summary>宿主窗口（剪贴板用，视图注入）。</summary>
     public Window? Owner { get; set; }
 
+    /// <summary>要记住的串口参数与显示偏好（记在设置表里，重启保持；不含任何隐私信息）。</summary>
+    public sealed class SerialParams
+    {
+        public string? Port { get; set; }
+        public int BaudRate { get; set; }
+        public int DataBitsIndex { get; set; }
+        public int ParityIndex { get; set; }
+        public int StopBitsIndex { get; set; }
+        public string? HistoryInput { get; set; }
+        public bool HexMode { get; set; }
+        public bool ManualHex { get; set; }
+        public bool AppendNewline { get; set; } = true;
+    }
+
+    private const string ParamsSettingKey = "serialmcp.params";
+
+    /// <summary>正在把保存的参数填回界面：这期间的变化不用再存一遍。</summary>
+    private bool _restoringParams;
+
     public SerialMcpViewModel(IToolHost host)
     {
         _host = host;
         FilteredItems = new DataGridCollectionView(Items) { Filter = FilterItem };
         foreach (var item in _rt.Snapshot())
             Items.Add(new SerialItemViewModel { Model = item });
-        RefreshItems();
-        RefreshPorts();
+        // 先把保存的参数读出来，恢复完成之前任何变化都不写回设置表：
+        // 刷新串口列表会顺手选中第一个串口，这个变化会触发保存——保存的参数要是还没恢复，写回去的就是默认值，
+        // 之前保存的设置被覆盖掉，表现为"重启后设置丢了"
+        var saved = SettingsStore.Get<SerialParams>(ParamsSettingKey);
+        _restoringParams = true;
+        try
+        {
+            RefreshItems();
+            RefreshPorts();
+            if (saved is not null) RestoreParams(saved);
+        }
+        finally
+        {
+            _restoringParams = false;
+        }
         RefreshStatus();
         _rt.Traffic += OnTraffic;
         _rt.StateChanged += OnStateChanged;
         McpGatewayRuntime.Instance.StateChanged += OnStateChanged;
+    }
+
+    /// <summary>把上次用的串口参数填回来（串口现在不在线就先不选）。调用方保证此刻不会写回设置表。</summary>
+    private void RestoreParams(SerialParams saved)
+    {
+        if (saved.BaudRate is > 0 and <= 10_000_000) BaudRateText = saved.BaudRate.ToString();
+        DataBitsIndex = Math.Clamp(saved.DataBitsIndex, 0, DataBits.Count - 1);
+        ParityIndex = Math.Clamp(saved.ParityIndex, 0, Parities.Count - 1);
+        StopBitsIndex = Math.Clamp(saved.StopBitsIndex, 0, StopBits.Count - 1);
+        HistoryInput = saved.HistoryInput ?? HistoryInput;
+        HexMode = saved.HexMode;
+        ManualHex = saved.ManualHex;
+        AppendNewline = saved.AppendNewline;
+        SelectedPort = saved.Port is { } port && PortNames.Contains(port) ? port : null;
+    }
+
+    private void SaveParams()
+    {
+        if (_restoringParams) return;
+        SettingsStore.Set(ParamsSettingKey, new SerialParams
+        {
+            Port = SelectedPort,
+            BaudRate = BaudRate,
+            DataBitsIndex = DataBitsIndex,
+            ParityIndex = ParityIndex,
+            StopBitsIndex = StopBitsIndex,
+            HistoryInput = HistoryInput,
+            HexMode = HexMode,
+            ManualHex = ManualHex,
+            AppendNewline = AppendNewline,
+        });
     }
 
     partial void OnFilterAllChanged(bool value)
@@ -129,6 +193,7 @@ public partial class SerialMcpViewModel : ObservableObject
     {
         if (_detached) return;
         _detached = true;
+        SaveParams();
         _rt.Traffic -= OnTraffic;
         _rt.StateChanged -= OnStateChanged;
         McpGatewayRuntime.Instance.StateChanged -= OnStateChanged;
@@ -149,6 +214,16 @@ public partial class SerialMcpViewModel : ObservableObject
         if (int.TryParse(value?.Trim(), out var b) && b is > 0 and <= 10_000_000)
             BaudRate = b;
     }
+
+    // 串口参数一变就记下来（下次打开还是这套）
+    partial void OnSelectedPortChanged(string? value) => SaveParams();
+    partial void OnBaudRateChanged(int value) => SaveParams();
+    partial void OnDataBitsIndexChanged(int value) => SaveParams();
+    partial void OnParityIndexChanged(int value) => SaveParams();
+    partial void OnStopBitsIndexChanged(int value) => SaveParams();
+    partial void OnHistoryInputChanged(string value) => SaveParams();
+    partial void OnManualHexChanged(bool value) => SaveParams();
+    partial void OnAppendNewlineChanged(bool value) => SaveParams();
     [ObservableProperty] private int _dataBitsIndex = 1;   // 默认 8
     [ObservableProperty] private int _parityIndex;
     [ObservableProperty] private int _stopBitsIndex;
@@ -205,7 +280,11 @@ public partial class SerialMcpViewModel : ObservableObject
     /// <summary>文本模式发送末尾自动附加 \r\n（多数设备/终端需要换行才应答）；HEX 模式不附加。</summary>
     [ObservableProperty] private bool _appendNewline = true;
 
-    partial void OnHexModeChanged(bool value) => RefreshItems();
+    partial void OnHexModeChanged(bool value)
+    {
+        RefreshItems();
+        SaveParams();
+    }
 
     [RelayCommand]
     private void RefreshPorts()

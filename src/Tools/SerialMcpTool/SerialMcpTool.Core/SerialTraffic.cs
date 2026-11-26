@@ -36,7 +36,8 @@ public sealed class SerialTrafficItem
     /// <summary>提示文本（仅 Info/Error 有效）。</summary>
     public string Message { get; init; } = "";
 
-    public string TimeText => Time.ToString("HH:mm:ss.fff");
+    /// <summary>记录会跨天保留（库里最多 5000 条，启动时读回），所以带上月日。</summary>
+    public string TimeText => Time.ToString("MM-dd HH:mm:ss.fff");
 }
 
 /// <summary>串口内容显示/解析工具：转义文本、HEX、发送文本转义还原。</summary>

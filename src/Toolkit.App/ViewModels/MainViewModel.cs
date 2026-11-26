@@ -12,6 +12,7 @@ using NetRouteList.Core.Services;
 using Toolkit.App.Services;
 using Toolkit.App.Views;
 using Toolkit.Shell;
+using Toolkit.Shell.Storage;
 
 namespace Toolkit.App.ViewModels;
 
@@ -224,6 +225,12 @@ public partial class MainViewModel : ObservableObject, IToolHost
         _home = home;
         _cardAppearances = CardAppearanceStore.Load();
 
+        // 以前做过的操作重启后还能看到：把库里最近的日志读回界面（和运行时一样最新在前）
+        foreach (var entry in LogHistoryStore.LoadRecent(MaxLogEntries)) Logs.Add(entry);
+
+        // 上次选的主题
+        SetTheme(Math.Clamp(SettingsStore.Get(ThemeSettingKey, 0), 0, 2));
+
         foreach (var t in tools)
         {
             var card = new ToolCardViewModel(t, this);
@@ -310,8 +317,16 @@ public partial class MainViewModel : ObservableObject, IToolHost
         Services.LogHistoryStore.Write(source, level.ToString(), message);
     }
 
+    /// <summary>清空日志：内存里的和库里的（含以前打开时留下的）一起清，界面上看到的就是库里留着的。</summary>
     [RelayCommand]
-    private void ClearLogs() => Logs.Clear();
+    private void ClearLogs()
+    {
+        Logs.Clear();
+        LogHistoryStore.Clear();
+    }
+
+    /// <summary>主题记在设置表里的键（值 0=跟随系统 1=浅色 2=深色，重启保持）。</summary>
+    private const string ThemeSettingKey = "theme";
 
     /// <summary>主题循环索引：0=跟随系统 1=浅色 2=深色。</summary>
     private int _themeIndex;
@@ -325,27 +340,13 @@ public partial class MainViewModel : ObservableObject, IToolHost
     {
         try
         {
-            _themeIndex = (_themeIndex + 1) % 3;
+            SetTheme((_themeIndex + 1) % 3);
+            SettingsStore.Set(ThemeSettingKey, _themeIndex);
             var name = _themeIndex switch
             {
                 1 => "浅色",
                 2 => "深色",
                 _ => "跟随系统",
-            };
-            if (Application.Current is { } app)
-            {
-                app.RequestedThemeVariant = _themeIndex switch
-                {
-                    1 => ThemeVariant.Light,
-                    2 => ThemeVariant.Dark,
-                    _ => ThemeVariant.Default,
-                };
-            }
-            ThemeText = _themeIndex switch
-            {
-                1 => "🌈 浅色",
-                2 => "🌙 深色",
-                _ => "🌈 跟随系统",
             };
             StatusText = $"主题已切换：{name}";
             Log(SystemSource, $"主题已切换：{name}");
@@ -355,6 +356,27 @@ public partial class MainViewModel : ObservableObject, IToolHost
             StatusText = "主题切换失败：" + ex.Message;
             Log(SystemSource, "✘ 主题切换失败：" + ex.Message);
         }
+    }
+
+    /// <summary>应用主题并更新按钮文字：0=跟随系统 1=浅色 2=深色。</summary>
+    private void SetTheme(int index)
+    {
+        _themeIndex = index;
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = index switch
+            {
+                1 => ThemeVariant.Light,
+                2 => ThemeVariant.Dark,
+                _ => ThemeVariant.Default,
+            };
+        }
+        ThemeText = index switch
+        {
+            1 => "🌈 浅色",
+            2 => "🌙 深色",
+            _ => "🌈 跟随系统",
+        };
     }
 
     void IToolHost.Log(string source, string message) => Log(source, message);

@@ -4,24 +4,33 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Toolkit.Shell.Mcp;
+using Toolkit.Shell.Storage;
 
 namespace SerialMcpTool.Core;
 
 /// <summary>
 /// 串口 MCP 运行时（进程级单例）：持有串口服务与收发监控，实现 <see cref="IMcpServiceDefinition"/>
 /// 作为「串口能力」注册到 McpServiceRegistry——由聚合网关（McpGatewayRuntime）统一对外，
-/// 本类不再监听端口。串口与监控状态跨视图存活。
+/// 本类不再监听端口。串口与监控状态跨视图存活；监控记录写进统一 SQLite 库，重启后读回。
 /// </summary>
 public sealed class SerialMcpRuntime : IMcpServiceDefinition
 {
     private const int MaxHistory = 1000;
 
+    /// <summary>「能力启用」开关记在设置表里的键：关掉之后重启还是关着的。</summary>
+    private const string EnabledSettingKey = "mcp.serial.enabled";
+
     private readonly object _historyLock = new();
     private readonly List<SerialTrafficItem> _history = [];
-    private bool _enabled = true;
+    private bool _historyLoaded;
+    private bool _enabled;
     private long _calls;
 
-    private SerialMcpRuntime() => Serial.Traffic += Record;
+    private SerialMcpRuntime()
+    {
+        _enabled = SettingsStore.Get(EnabledSettingKey, true);
+        Serial.Traffic += Record;
+    }
 
     public static SerialMcpRuntime Instance { get; } = new();
 
@@ -31,26 +40,45 @@ public sealed class SerialMcpRuntime : IMcpServiceDefinition
     /// <summary>每次收发/提示触发（UI 线程外，订阅方自行调度）。</summary>
     public event Action<SerialTrafficItem>? Traffic;
 
-    /// <summary>重进工具视图时的历史回放（最近 MaxHistory 条快照）。</summary>
+    /// <summary>重进工具视图时的历史回放（最近 MaxHistory 条快照，第一次用时从库里读回）。</summary>
     public SerialTrafficItem[] Snapshot()
     {
-        lock (_historyLock) return [.. _history];
+        lock (_historyLock)
+        {
+            EnsureHistory();
+            return [.. _history];
+        }
     }
 
-    /// <summary>清空监控历史。</summary>
+    /// <summary>清空监控历史：内存里的和库里的（含以前打开时留下的）一起清。</summary>
     public void ClearHistory()
     {
-        lock (_historyLock) _history.Clear();
+        lock (_historyLock)
+        {
+            EnsureHistory();
+            _history.Clear();
+        }
+        SerialRecordStore.Clear();
     }
 
     private void Record(SerialTrafficItem item)
     {
         lock (_historyLock)
         {
+            EnsureHistory();
             _history.Add(item);
             while (_history.Count > MaxHistory) _history.RemoveAt(0);
         }
+        SerialRecordStore.Append(item);
         Traffic?.Invoke(item);
+    }
+
+    /// <summary>第一次用到记录时从库里读回（进程里只读一次；调用方持锁）。</summary>
+    private void EnsureHistory()
+    {
+        if (_historyLoaded) return;
+        _historyLoaded = true;   // 读失败也只读一次，免得每条记录都去碰数据库
+        _history.AddRange(SerialRecordStore.LoadRecent(MaxHistory));
     }
 
     internal void RaiseInfo(string message) =>
@@ -78,6 +106,7 @@ public sealed class SerialMcpRuntime : IMcpServiceDefinition
     {
         if (_enabled == enabled) return;
         _enabled = enabled;
+        SettingsStore.Set(EnabledSettingKey, enabled);
         RaiseInfo(enabled ? "串口能力已启用（工具进入网关清单）" : "串口能力已停用（工具从网关清单移除）");
         StateChanged?.Invoke();
     }

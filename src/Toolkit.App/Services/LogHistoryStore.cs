@@ -5,7 +5,7 @@ namespace Toolkit.App.Services;
 
 /// <summary>
 /// 统一日志持久化（logs 表）：MainViewModel.Log 双写内存 + SQLite，保留 30 天。
-/// 用于事后排查（比如"昨天下午网络监控为什么停了"）。
+/// 启动时把最近的日志读回界面（重启后还能看到以前做过的操作），也用于事后排查。
 /// </summary>
 public static class LogHistoryStore
 {
@@ -34,6 +34,49 @@ public static class LogHistoryStore
         }
         catch
         { /* 落库失败不影响日志的内存展示 */ }
+    }
+
+    /// <summary>读回最近的 max 条，最新的在前（与界面上的顺序一致）。</summary>
+    public static List<ToolLogEntry> LoadRecent(int max)
+    {
+        var entries = new List<ToolLogEntry>();
+        try
+        {
+            EnsureTable();
+            var rows = SqliteStore.Query(
+                "SELECT ts, source, level, message FROM logs ORDER BY id DESC LIMIT @max;", ("@max", max));
+            foreach (var row in rows)
+            {
+                if (row.GetValueOrDefault("ts") is not long ts || row.GetValueOrDefault("message") is not string message) continue;
+                var level = row.GetValueOrDefault("level") is string levelText && Enum.TryParse<ToolLogLevel>(levelText, out var parsed)
+                    ? parsed
+                    : ToolLogLevel.Info;
+                entries.Add(new ToolLogEntry
+                {
+                    Time = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime,
+                    Source = row.GetValueOrDefault("source") as string ?? "",
+                    Message = message,
+                    Level = level,
+                });
+            }
+        }
+        catch
+        {
+        }
+        return entries;
+    }
+
+    /// <summary>清空库里的全部日志（界面「清空」时连同内存一起清）。</summary>
+    public static void Clear()
+    {
+        try
+        {
+            EnsureTable();
+            SqliteStore.Execute("DELETE FROM logs;");
+        }
+        catch
+        {
+        }
     }
 
     private static void EnsureTable()

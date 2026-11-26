@@ -7,6 +7,7 @@ using NetTraffic.Core.Models;
 using System.Diagnostics;
 using NetTraffic.Core.Services;
 using Toolkit.Shell;
+using Toolkit.Shell.Storage;
 
 namespace NetTraffic.Ui.ViewModels;
 
@@ -22,6 +23,12 @@ public partial class NetTrafficViewModel : ObservableObject
     public NetTrafficViewModel(IToolHost host)
     {
         _host = host;
+        // 上次的代理分析设置（密钥属于隐私信息，不保存）
+        if (SettingsStore.Get<ProxySettings>(ProxySettingKey) is { } saved)
+        {
+            if (!string.IsNullOrWhiteSpace(saved.BaseUri)) _proxyBaseUri = saved.BaseUri;
+            if (saved.Auto && !saved.SecretUsed) ProxyAuto = true;   // 走属性：这样自动刷新的定时器才会启动
+        }
     }
 
     public ObservableCollection<ProcessTraffic> Rows { get; } = [];
@@ -260,6 +267,25 @@ public partial class NetTrafficViewModel : ObservableObject
 
     // ===== 代理分析（Clash/FlClash 内核 external-controller：谁在走代理） =====
 
+    /// <summary>要记住的代理分析设置（设置表里的「nettraffic.proxy」）。密钥属于隐私信息：不在这里，也不落盘。</summary>
+    public sealed class ProxySettings
+    {
+        public string BaseUri { get; set; } = "http://127.0.0.1:9090";
+        public bool Auto { get; set; }
+
+        /// <summary>上次查询时用没用到密钥：用过的话自动刷新不恢复（密钥每次要重新填，免得每 5 秒报一次查询失败）。</summary>
+        public bool SecretUsed { get; set; }
+    }
+
+    private const string ProxySettingKey = "nettraffic.proxy";
+
+    private void SaveProxySettings() => SettingsStore.Set(ProxySettingKey, new ProxySettings
+    {
+        BaseUri = ProxyBaseUri,
+        Auto = ProxyAuto,
+        SecretUsed = ProxySecret.Length > 0,
+    });
+
     public ObservableCollection<ClashProcessAgg> ProxyByProcess { get; } = [];
     public ObservableCollection<ClashConnection> ProxyConnections { get; } = [];
 
@@ -269,6 +295,8 @@ public partial class NetTrafficViewModel : ObservableObject
     [ObservableProperty] private string _proxyStats = "填好地址（FlClash 默认 127.0.0.1:9090）后点「查询」";
 
     private DispatcherTimer? _proxyTimer;
+
+    partial void OnProxyBaseUriChanged(string value) => SaveProxySettings();
 
     partial void OnProxyAutoChanged(bool value)
     {
@@ -283,6 +311,7 @@ public partial class NetTrafficViewModel : ObservableObject
         {
             _proxyTimer?.Stop();
         }
+        SaveProxySettings();
     }
 
     [RelayCommand]
@@ -290,6 +319,8 @@ public partial class NetTrafficViewModel : ObservableObject
 
     private async Task LoadProxyCoreAsync()
     {
+        // 查询时密钥可能已经改了：顺手把"用没用到密钥"记准
+        SaveProxySettings();
         try
         {
             var result = await ClashApiService.GetConnectionsAsync(ProxyBaseUri, ProxySecret);

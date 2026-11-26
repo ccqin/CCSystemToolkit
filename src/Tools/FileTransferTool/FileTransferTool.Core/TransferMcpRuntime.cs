@@ -3,22 +3,31 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Toolkit.Shell.Mcp;
+using Toolkit.Shell.Storage;
 
 namespace FileTransferTool.Core;
 
 /// <summary>
 /// 文件传输 MCP 运行时（进程级单例）：实现 <see cref="IMcpServiceDefinition"/> 作为「文件传输能力」
 /// 注册到 McpServiceRegistry——由聚合网关统一对外，本类不再监听端口。
+/// 传输记录写进统一 SQLite 库，第一次用到时读回：重启后「传输记录」页还在。
 /// </summary>
 public sealed class TransferMcpRuntime : IMcpServiceDefinition
 {
     private const int MaxHistory = 1000;
     private readonly object _historyLock = new();
     private readonly List<TransferLogItem> _history = [];
-    private bool _enabled = true;
+    private bool _historyLoaded;
+    private bool _enabled;
     private long _calls;
 
-    private TransferMcpRuntime() { }
+    /// <summary>「能力启用」开关记在设置表里的键：关掉之后重启还是关着的。</summary>
+    private const string EnabledSettingKey = "mcp.filetransfer.enabled";
+
+    private TransferMcpRuntime()
+    {
+        _enabled = SettingsStore.Get(EnabledSettingKey, true);
+    }
 
     public static TransferMcpRuntime Instance { get; } = new();
 
@@ -27,22 +36,42 @@ public sealed class TransferMcpRuntime : IMcpServiceDefinition
 
     public TransferLogItem[] Snapshot()
     {
-        lock (_historyLock) return [.. _history];
+        lock (_historyLock)
+        {
+            EnsureHistory();
+            return [.. _history];
+        }
     }
 
+    /// <summary>清空记录：内存里的和库里的（含以前打开时留下的）一起清。</summary>
     public void ClearHistory()
     {
-        lock (_historyLock) _history.Clear();
+        lock (_historyLock)
+        {
+            EnsureHistory();
+            _history.Clear();
+        }
+        TransferRecordStore.Clear();
     }
 
     private void Record(TransferLogItem item)
     {
         lock (_historyLock)
         {
+            EnsureHistory();
             _history.Add(item);
             while (_history.Count > MaxHistory) _history.RemoveAt(0);
         }
+        TransferRecordStore.Append(item);
         Traffic?.Invoke(item);
+    }
+
+    /// <summary>第一次用到记录时从库里读回（进程里只读一次；调用方持锁）。</summary>
+    private void EnsureHistory()
+    {
+        if (_historyLoaded) return;
+        _historyLoaded = true;   // 读失败也只读一次，免得每次调用都去碰数据库
+        _history.AddRange(TransferRecordStore.LoadRecent(MaxHistory));
     }
 
     public void RaiseInfo(string message) =>
@@ -99,6 +128,7 @@ public sealed class TransferMcpRuntime : IMcpServiceDefinition
     {
         if (_enabled == enabled) return;
         _enabled = enabled;
+        SettingsStore.Set(EnabledSettingKey, enabled);
         RaiseInfo(enabled ? "文件传输能力已启用（工具进入网关清单）" : "文件传输能力已停用（工具从网关清单移除）");
         StateChanged?.Invoke();
     }

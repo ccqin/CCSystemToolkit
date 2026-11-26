@@ -20,8 +20,8 @@ public sealed class ToolLogEntry
 
     public ToolLogLevel Level { get; init; } = ToolLogLevel.Info;
 
-    /// <summary>展示用短时间（HH:mm:ss）。</summary>
-    public string TimeText => Time.ToString("HH:mm:ss");
+    /// <summary>展示用时间。日志会跨天保留（库里 30 天，启动时读回），所以带上月日。</summary>
+    public string TimeText => Time.ToString("MM-dd HH:mm:ss");
 
     /// <summary>级别名（日志列表样式选择器按 Tag 匹配着色用）。</summary>
     public string LevelText => Level.ToString();

@@ -17,7 +17,7 @@ public sealed class TrafficHistorySummary
 }
 
 /// <summary>
-/// 网络流量历史存储（net_traffic 表）：监控运行期间每 10 秒写一次各进程的周期增量，
+/// 网络流量历史存储（net_traffic 表）：监控运行期间每 SnapshotSeconds 秒写一次各进程的周期增量，
 /// 用于事后分析"这段时间哪个进程消耗了多少流量"。保留 14 天，启动监控时自动清理。
 /// </summary>
 public static class TrafficHistoryStore

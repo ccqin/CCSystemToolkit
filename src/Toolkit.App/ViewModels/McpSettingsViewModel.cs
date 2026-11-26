@@ -48,6 +48,8 @@ public partial class McpSettingsViewModel : ObservableObject
             Capabilities.Add(new CapabilityViewModel(this, s));
         ReloadAccess();
         RefreshGateway();
+        // 授权文件读坏了（已留底）：打开设置时说清楚，令牌要重新分发
+        if (McpAccessStore.LoadWarning is { } warning) Message = "⚠ " + warning;
         McpAccessStore.Changed += OnAccessChanged;
         McpGatewayRuntime.Instance.StateChanged += OnGatewayChanged;
     }

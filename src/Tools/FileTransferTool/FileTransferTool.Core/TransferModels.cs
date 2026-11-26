@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Toolkit.Shell.Storage;
 
 namespace FileTransferTool.Core;
 
@@ -136,6 +137,23 @@ public static class TransferSiteStore
             || string.Equals(s.Name, nameOrId, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// 站点的深拷贝（界面编辑用）：弹窗里改了没保存、或只是点了「测试连接」，都不会碰存储里的实例——
+    /// 否则按站点名发起的传输会用到没保存的密码或主机，下一次任意站点保存还会把它写盘。
+    /// </summary>
+    public static TransferSite Clone(TransferSite site) => new()
+    {
+        Id = site.Id,
+        Name = site.Name,
+        Protocol = site.Protocol,
+        Host = site.Host,
+        Port = site.Port,
+        Username = site.Username,
+        Password = site.Password,
+        KeyPath = site.KeyPath,
+        Passive = site.Passive,
+    };
+
     public static void Add(TransferSite site)
     {
         lock (_sync)
@@ -185,7 +203,8 @@ public static class TransferSiteStore
             try
             {
                 Directory.CreateDirectory(BaseDir);
-                File.WriteAllText(StorePath, JsonSerializer.Serialize(_sites, _jsonOpts));
+                // 整体替换写：写一半被打断不会留下半截 JSON（里面有密码）
+                AtomicFile.WriteAllText(StorePath, JsonSerializer.Serialize(_sites, _jsonOpts));
             }
             catch (Exception ex)
             {

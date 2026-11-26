@@ -169,7 +169,8 @@ public partial class FileTransferViewModel : ObservableObject
     private async Task EditSite(SiteRowViewModel? row)
     {
         if (row is null || Owner is not { } owner) return;
-        if (await SiteEditWindow.PickAsync(owner, row.Model, row.Model.Protocol) is { } site)
+        // 交给弹窗的是拷贝：弹窗里「测试连接」或改了没保存时，不会动到存储里的那个站点（否则之后按站点名传输会用到没保存的密码）
+        if (await SiteEditWindow.PickAsync(owner, TransferSiteStore.Clone(row.Model), row.Model.Protocol) is { } site)
         {
             try
             {

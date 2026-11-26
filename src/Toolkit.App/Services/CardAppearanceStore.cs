@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Toolkit.Shell.Storage;
 
 namespace Toolkit.App.Services;
 
@@ -38,7 +39,10 @@ public static class CardAppearanceStore
 
     private static string ImageDir => Path.Combine(BaseDir, "cardbg");
 
-    /// <summary>读取全部卡片外观（文件不存在或损坏时返回空表，卡片回退主题默认外观）。</summary>
+    /// <summary>
+    /// 读取全部卡片外观。文件不存在或损坏时返回空表（卡片回退默认外观）。
+    /// 损坏时先把原文件留底（card-appearance.json.bad.bak）：不留底的话，下一次保存会把它覆盖掉，其它卡片的背景设置一起丢。
+    /// </summary>
     public static Dictionary<string, CardAppearance> Load()
     {
         try
@@ -46,8 +50,9 @@ public static class CardAppearanceStore
             if (!File.Exists(StorePath)) return [];
             return JsonSerializer.Deserialize<Dictionary<string, CardAppearance>>(File.ReadAllText(StorePath)) ?? [];
         }
-        catch
+        catch (Exception)
         {
+            try { File.Copy(StorePath, StorePath + ".bad.bak", overwrite: true); } catch { }
             return [];
         }
     }
@@ -57,7 +62,8 @@ public static class CardAppearanceStore
         try
         {
             Directory.CreateDirectory(BaseDir);
-            File.WriteAllText(StorePath, JsonSerializer.Serialize(appearances, JsonOpts));
+            // 整体替换写，写一半被打断不会留下半截 JSON
+            AtomicFile.WriteAllText(StorePath, JsonSerializer.Serialize(appearances, JsonOpts));
         }
         catch
         {

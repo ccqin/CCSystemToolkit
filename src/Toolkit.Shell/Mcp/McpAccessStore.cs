@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Toolkit.Shell.Storage;
 
 namespace Toolkit.Shell.Mcp;
 
@@ -44,6 +45,11 @@ public static class McpAccessStore
     /// <summary>接入项增删/启停时触发（UI 刷新；调用统计变化不触发）。</summary>
     public static event Action? Changed;
 
+    /// <summary>
+    /// 接入授权文件读不出来时的说明（原文件已留底、令牌需要重新分发）；正常为 null。设置弹窗打开时显示。
+    /// </summary>
+    public static string? LoadWarning { get; private set; }
+
     static McpAccessStore()
     {
         try
@@ -57,8 +63,14 @@ public static class McpAccessStore
                 }
             }
         }
-        catch
-        { /* 文件损坏时回退空配置，首次访问令牌前重新生成即可 */ }
+        catch (Exception)
+        {
+            // 文件损坏 / 写了一半：先把原文件留底，再回退到空配置。
+            // 不留底的话，下面的保存会直接把它覆盖掉——里面是发给各 AI 客户端的令牌，覆盖了就彻底找不回来
+            try { File.Copy(StorePath, StorePath + ".bad.bak", overwrite: true); } catch { }
+            LoadWarning = "接入授权文件读不出来，原文件已留底为 mcp-access.json.bad.bak。已重新建立「默认接入」："
+                          + "之前发给各 AI 客户端的令牌全部失效，需要重新复制分发。";
+        }
 
         if (_items.Count == 0)
         {
@@ -163,7 +175,8 @@ public static class McpAccessStore
             try
             {
                 Directory.CreateDirectory(BaseDir);
-                File.WriteAllText(StorePath, JsonSerializer.Serialize(
+                // 每次 AI 调用都会写这个文件：整体替换，写一半被打断（崩溃 / 断电）不会留下半截 JSON 让所有令牌读不回来
+                AtomicFile.WriteAllText(StorePath, JsonSerializer.Serialize(
                     new McpAccessFile { Items = _items, Ports = _ports }, _jsonOpts));
                 _dirty = false;
             }

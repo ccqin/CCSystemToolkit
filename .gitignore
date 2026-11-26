@@ -21,5 +21,7 @@ publish/
 *.bad.bak
 mcp-access*.json
 transfer-sites*.json
+gitmirror-sites*.json
+gitmirror-ui*.json
 card-appearance*.json
 cardbg/

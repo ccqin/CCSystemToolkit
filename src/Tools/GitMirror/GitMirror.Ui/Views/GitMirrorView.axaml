@@ -1,0 +1,318 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GitMirror.Ui.ViewModels"
+             x:Class="GitMirror.Ui.Views.GitMirrorView">
+
+    <UserControl.Styles>
+        <!-- 检索中遮罩 -->
+        <Style Selector="Border.busyOverlay">
+            <Setter Property="Background" Value="#66000000"/>
+            <Setter Property="ZIndex" Value="100"/>
+        </Style>
+        <!-- 来源徽标：GitHub 深色、GitLab 镜像淡蓝、其它主机淡灰 -->
+        <Style Selector="Border.srcBadge">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="Background" Value="#1A000000"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.srcBadge[Tag=github]">
+            <Setter Property="Background" Value="#CC24292F"/>
+        </Style>
+        <Style Selector="Border.srcBadge[Tag=github] TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Border.srcBadge[Tag=mirror]">
+            <Setter Property="Background" Value="#260078D4"/>
+        </Style>
+        <!-- 行内同步状态着色（Tag = Idle / Queued / Running / Ok / Warn / Error） -->
+        <Style Selector="TextBlock.stateText[Tag=Ok]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+        <Style Selector="TextBlock.stateText[Tag=Warn]">
+            <Setter Property="Foreground" Value="#CA5010"/>
+        </Style>
+        <Style Selector="TextBlock.stateText[Tag=Error]">
+            <Setter Property="Foreground" Value="#D13438"/>
+        </Style>
+        <Style Selector="TextBlock.stateText[Tag=Running]">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+        </Style>
+        <Style Selector="TextBlock.stateText[Tag=Queued]">
+            <Setter Property="Foreground" Value="#8A8A8A"/>
+        </Style>
+        <!-- 同步记录类别徽标与文字着色（Tag 绑定 Kind） -->
+        <Style Selector="Border.kindBadge">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=Done]">
+            <Setter Property="Background" Value="#26107C10"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=Warn]">
+            <Setter Property="Background" Value="#26CA5010"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=Error]">
+            <Setter Property="Background" Value="#26D13438"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=Info]">
+            <Setter Property="Background" Value="#266B6B6B"/>
+        </Style>
+        <Style Selector="TextBlock.recText[Tag=Error]">
+            <Setter Property="Foreground" Value="#D13438"/>
+        </Style>
+        <Style Selector="TextBlock.recText[Tag=Done]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+    <TabControl Margin="24,18" AutomationProperties.AutomationId="tabs-main" AutomationProperties.Name="主页签">
+
+        <!-- ===== 项目同步 ===== -->
+        <TabItem Header="📦 项目同步" AutomationProperties.AutomationId="tab-projects">
+            <DockPanel Margin="0,10,0,0">
+
+                <!-- 站点条 -->
+                <Border DockPanel.Dock="Top" Classes="card" Padding="14,8" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="Auto,280,Auto,Auto,Auto,*,Auto">
+                        <TextBlock Grid.Column="0" Text="GitLab 站点" VerticalAlignment="Center" Opacity="0.65" Margin="0,0,8,0"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Sites}" SelectedItem="{Binding SiteSel}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="combo-site" AutomationProperties.Name="GitLab站点选择">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Display}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="2" Content="编辑…" Padding="12,4" Margin="8,0,0,0" Command="{Binding EditSiteCommand}"
+                                AutomationProperties.AutomationId="btn-editsite" AutomationProperties.Name="编辑站点"/>
+                        <Button Grid.Column="3" Content="＋ 新增" Classes="accent" Padding="12,4" Margin="8,0,0,0" Command="{Binding AddSiteCommand}"
+                                AutomationProperties.AutomationId="btn-addsite" AutomationProperties.Name="新增站点"/>
+                        <Button Grid.Column="4" Content="删除" Padding="12,4" Margin="8,0,0,0" Command="{Binding RemoveSiteCommand}"
+                                ToolTip.Tip="删除本工具里保存的这个站点（地址、令牌、手工上游地址），不影响 GitLab 上的项目。"
+                                AutomationProperties.AutomationId="btn-delsite" AutomationProperties.Name="删除站点"/>
+                        <TextBlock Grid.Column="5" Text="{Binding SiteInfoText}" VerticalAlignment="Center" Opacity="0.7" Margin="14,0,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="tb-siteinfo" AutomationProperties.Name="站点信息"/>
+                        <!-- 点一下重新检测本机 git -->
+                        <Button Grid.Column="6" Padding="8,3" Background="Transparent" BorderThickness="0" Command="{Binding ReprobeGitCommand}"
+                                ToolTip.Tip="{Binding GitInfoTip}"
+                                AutomationProperties.AutomationId="btn-reprobe-git" AutomationProperties.Name="检测git">
+                            <TextBlock Classes="mono" Text="{Binding GitInfoText}" Foreground="{Binding GitInfoBrush}" FontSize="12.5"/>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- 工具条 -->
+                <Border DockPanel.Dock="Top" Classes="card" Padding="14,8" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="*,170,Auto,Auto,Auto,Auto">
+                        <TextBox Grid.Column="0" Text="{Binding SearchText}" PlaceholderText="🔍 搜索项目路径 / 上游地址"
+                                 AutomationProperties.AutomationId="tb-search" AutomationProperties.Name="搜索项目"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:GitMirrorViewModel.Filters}" SelectedIndex="{Binding FilterIndex}"
+                                  HorizontalAlignment="Stretch" Margin="8,0,0,0"
+                                  AutomationProperties.AutomationId="combo-filter" AutomationProperties.Name="筛选"/>
+                        <Button Grid.Column="2" Content="🔍 检索项目" Classes="accent" Padding="14,4" Margin="8,0,0,0"
+                                Command="{Binding RefreshProjectsCommand}"
+                                ToolTip.Tip="从 GitLab 重新读取项目列表（只读操作，不改 GitLab）。"
+                                AutomationProperties.AutomationId="btn-reload" AutomationProperties.Name="检索项目"/>
+                        <Button Grid.Column="3" Content="⟳ 刷新全部" Padding="14,4" Margin="8,0,0,0" Command="{Binding SyncAllCommand}"
+                                ToolTip.Tip="把当前列表里识别到上游地址的项目全部加入同步队列，依次刷新。"
+                                AutomationProperties.AutomationId="btn-syncall" AutomationProperties.Name="刷新全部"/>
+                        <Button Grid.Column="4" Content="■ 停止" Padding="14,4" Margin="8,0,0,0" Command="{Binding StopSyncCommand}"
+                                ToolTip.Tip="清空同步队列并取消正在执行的任务（已经推送成功的分支不受影响）。"
+                                AutomationProperties.AutomationId="btn-stopsync" AutomationProperties.Name="停止同步"/>
+                        <!-- 列宽记在 ColumnWidthMemory 里；拖乱了点这里回默认 -->
+                        <Button Grid.Column="5" Content="↺ 列宽" Padding="10,4" Margin="8,0,0,0" Click="ResetColumnWidths"
+                                ToolTip.Tip="把表格列宽恢复成默认。拖动表头的边缘可以调整列宽，调好的宽度会记住。"
+                                AutomationProperties.AutomationId="btn-resetcolumns" AutomationProperties.Name="恢复默认列宽"/>
+                    </Grid>
+                </Border>
+
+                <!-- 状态行 -->
+                <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" Opacity="0.7" Margin="4,0,4,8" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="tb-status" AutomationProperties.Name="状态"/>
+
+                <!-- 选中项目的同步操作 -->
+                <Border DockPanel.Dock="Bottom" Classes="card" Padding="14,10" Margin="0,10,0,0">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0" Text="上游 URL" VerticalAlignment="Center" Opacity="0.65" Margin="0,0,8,0"/>
+                            <TextBox Grid.Column="1" Classes="mono" Text="{Binding UpstreamInput}"
+                                     PlaceholderText="选中项目后显示识别到的 GitHub 地址；可改写后点「保存」（只影响本工具，不改 GitLab）"
+                                     AutomationProperties.AutomationId="input-upstream" AutomationProperties.Name="上游地址">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SaveUpstreamCommand}"/>
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <TextBlock Grid.Column="2" Text="{Binding Sel.UpstreamSourceText}" VerticalAlignment="Center" Opacity="0.65" Margin="6,0,0,0"
+                                       AutomationProperties.AutomationId="tb-upstreamsource" AutomationProperties.Name="上游来源"/>
+                            <Button Grid.Column="3" Content="保存" Padding="14,4" Margin="8,0,0,0" Command="{Binding SaveUpstreamCommand}"
+                                    AutomationProperties.AutomationId="btn-saveupstream" AutomationProperties.Name="保存上游地址"/>
+                            <Button Grid.Column="4" Content="复制" Padding="14,4" Margin="8,0,0,0" Command="{Binding CopyUpstreamCommand}"
+                                    ToolTip.Tip="复制选中项目的上游地址（不含凭据）"
+                                    AutomationProperties.AutomationId="btn-copyupstream" AutomationProperties.Name="复制上游地址"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                            <CheckBox Grid.Column="0" Content="强制覆盖分叉分支" IsChecked="{Binding Force}"
+                                      ToolTip.Tip="GitLab 上有独有提交的分支也以上游为准覆盖（会丢失 GitLab 侧的提交）。勾选后还要点一次「确认继续」才会执行。"
+                                      AutomationProperties.AutomationId="chk-force" AutomationProperties.Name="强制覆盖分叉分支"/>
+                            <CheckBox Grid.Column="1" Content="删除上游已删的分支/标签" IsChecked="{Binding Prune}"
+                                      ToolTip.Tip="GitHub 上已删除、GitLab 上还在的分支和标签一并删除。勾选后还要点一次「确认继续」才会执行。"
+                                      AutomationProperties.AutomationId="chk-prune" AutomationProperties.Name="删除上游已删引用"/>
+                            <Button Grid.Column="3" Content="👁 预览差异" Padding="14,4" Command="{Binding PreviewCommand}"
+                                    ToolTip.Tip="只计算 GitHub 与 GitLab 的差异（新增 / 快进 / 分叉 / 多余引用），不改 GitLab。"
+                                    AutomationProperties.AutomationId="btn-preview" AutomationProperties.Name="预览差异"/>
+                            <Button Grid.Column="4" Content="📜 更新日志" Padding="14,4" Command="{Binding ChangeLogCommand}"
+                                    ToolTip.Tip="看看会同步过去哪些提交、文件怎么变、上游现在还有哪些文件（不改 GitLab）。上游删库只剩一个说明文件时，这里一眼能看出来。"
+                                    AutomationProperties.AutomationId="btn-changelog" AutomationProperties.Name="更新日志"/>
+                            <Button Grid.Column="5" Content="⚠ 确认继续" Padding="14,4" Command="{Binding ConfirmCommand}"
+                                    IsVisible="{Binding HasPending}"
+                                    ToolTip.Tip="上一轮同步停在这里等你确认：点了才会强制覆盖分叉分支 / 删除 GitLab 独有引用 / 推送疑似上游已清库的分支。"
+                                    AutomationProperties.AutomationId="btn-confirm" AutomationProperties.Name="确认强制覆盖或删除"/>
+                            <Button Grid.Column="6" Content="🔄 开始同步" Classes="accent" Padding="16,4" Command="{Binding SyncSelectedCommand}"
+                                    AutomationProperties.AutomationId="btn-sync" AutomationProperties.Name="开始同步"/>
+                            <Button Grid.Column="7" Content="清除覆盖" Padding="14,4" Command="{Binding ClearUpstreamCommand}"
+                                    ToolTip.Tip="删掉本工具保存的手工地址，恢复用 GitLab 记录的导入源。"
+                                    AutomationProperties.AutomationId="btn-clearupstream" AutomationProperties.Name="清除上游覆盖"/>
+                        </Grid>
+                        <TextBox Classes="mono" Text="{Binding ResultText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="NoWrap" FontSize="12.5" MinHeight="110" MaxHeight="190"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 AutomationProperties.AutomationId="tb-result" AutomationProperties.Name="同步结果"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 项目表 -->
+                <Panel>
+                    <!-- 列宽可以拖动表头的边缘调整，调好的宽度会记住（ColumnWidthMemory）；拖乱了用工具条上的「↺ 列宽」恢复 -->
+                    <DataGrid Name="GridProjects" ItemsSource="{Binding View}" SelectedItem="{Binding Sel}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserSortColumns="True" CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                              AutomationProperties.AutomationId="grid-projects" AutomationProperties.Name="项目表">
+                        <DataGrid.Columns>
+                            <!-- 项目名列占大头：默认窗口宽度下也要放得下「组名/项目名」。放不下时显示省略号，悬停看全名 -->
+                            <DataGridTemplateColumn Header="项目" Width="2.6*" SortMemberPath="ProjectPath">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ProjectPath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding ProjectPath}"
+                                                   AutomationProperties.Name="{Binding ProjectPath}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="来源" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Classes="srcBadge" Tag="{Binding BadgeTag}"
+                                                IsVisible="{Binding BadgeText, Converter={x:Static vm:Converters.StringNotNullOrEmpty}}">
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="11.5"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="上游地址" Binding="{Binding UpstreamDisplay}" Width="2*"/>
+                            <DataGridTextColumn Header="默认分支" Binding="{Binding DefaultBranch}" Width="96"/>
+                            <DataGridTextColumn Header="权限" Binding="{Binding AccessText}" Width="64"/>
+                            <DataGridTextColumn Header="最后活动" Binding="{Binding LastActivityText}" Width="100"/>
+                            <DataGridTemplateColumn Header="同步状态" Width="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Classes="stateText" Tag="{Binding SyncTag}" Text="{Binding SyncText}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SyncTip}"
+                                                   AutomationProperties.Name="{Binding SyncText}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="操作" Width="196">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <!-- 表格行本身不向 UIA 暴露“选中”能力：给一个可 Invoke 的「选择」按钮，
+                                                 自动化与读屏用户才能选中项目（再配合下方的预览 / 上游地址输入） -->
+                                            <Button Content="选择" FontSize="12" Padding="8,2"
+                                                    Command="{Binding $parent[UserControl].DataContext.SelectRowCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    AutomationProperties.AutomationId="btn-selrow"
+                                                    AutomationProperties.Name="{Binding ProjectPath, StringFormat='选择 {0}'}"/>
+                                            <Button Content="🔄 刷新" Classes="accent" FontSize="12" Padding="8,2"
+                                                    Command="{Binding $parent[UserControl].DataContext.SyncRowCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="把这个项目的 GitHub 最新代码同步到 GitLab"
+                                                    AutomationProperties.AutomationId="btn-syncrow"
+                                                    AutomationProperties.Name="{Binding ProjectPath, StringFormat='刷新 {0}'}"/>
+                                            <Button Content="打开" FontSize="12" Padding="8,2"
+                                                    Command="{Binding $parent[UserControl].DataContext.OpenProjectCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    AutomationProperties.AutomationId="btn-openproject"
+                                                    AutomationProperties.Name="{Binding ProjectPath, StringFormat='打开 {0}'}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="640" TextAlignment="Center" TextWrapping="Wrap"
+                               Opacity="0.5" Margin="24"
+                               Text="{Binding EmptyHintText}"
+                               IsVisible="{Binding Projects.Count, Converter={x:Static vm:Converters.CountIsZero}}"/>
+                </Panel>
+            </DockPanel>
+        </TabItem>
+
+        <!-- ===== 同步记录 ===== -->
+        <TabItem Header="📋 同步记录" AutomationProperties.AutomationId="tab-records">
+            <Border Classes="card" Padding="10,8,10,10" Margin="0,10,0,0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="12" Margin="4,2,4,8">
+                        <TextBlock Grid.Column="0" Text="📋 同步记录" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="清空" Padding="12,4" Command="{Binding ClearLogCommand}"
+                                ToolTip.Tip="清空本工具保存的全部同步记录，含以前打开时留下的。不影响 GitHub 与 GitLab 上的项目。"
+                                AutomationProperties.AutomationId="btn-clearrec" AutomationProperties.Name="清空记录"/>
+                        <Button Grid.Column="2" Content="复制全部" Padding="12,4" Command="{Binding CopyAllLogCommand}"
+                                AutomationProperties.AutomationId="btn-copyrec" AutomationProperties.Name="复制全部记录"/>
+                        <Button Grid.Column="3" Content="清理本机缓存" Padding="12,4" Command="{Binding ClearCacheCommand}"
+                                ToolTip.Tip="删除本机为同步缓存的裸仓库，以及「更新日志」里导出的上游文件（下次同步时重新获取，首次会慢一些）。不影响 GitHub 与 GitLab。"
+                                AutomationProperties.AutomationId="btn-clearcache" AutomationProperties.Name="清理本机缓存"/>
+                        <Button Grid.Column="4" Content="打开缓存目录" Padding="12,4" HorizontalAlignment="Left" Command="{Binding OpenCacheDirCommand}"
+                                ToolTip.Tip="里面是为同步缓存的裸仓库：只有 git 对象，没有能直接打开的文件。想在本机翻文件，用项目列表下方的「更新日志」→「导出上游文件」。"
+                                AutomationProperties.AutomationId="btn-opencache" AutomationProperties.Name="打开缓存目录"/>
+                        <TextBlock Grid.Column="5" Text="{Binding StatsText}" Opacity="0.6" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="tb-stats" AutomationProperties.Name="统计"/>
+                    </Grid>
+                    <TextBlock DockPanel.Dock="Top" Text="暂无同步记录——在「项目同步」页点项目行的「刷新」，或选多个后点「刷新全部」。"
+                               Opacity="0.5" Margin="6,10" IsVisible="{Binding Items.Count, Converter={x:Static vm:Converters.CountIsZero}}"/>
+                    <!-- 记录保存在本机（SQLite），跨天也在：时间带月日，悬停看全文（含明细） -->
+                    <ListBox ItemsSource="{Binding Items}"
+                             AutomationProperties.AutomationId="list-records" AutomationProperties.Name="同步记录列表">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="2,2,4,2" ToolTip.Tip="{Binding Tip}"
+                                      AutomationProperties.Name="{Binding Message}">
+                                    <TextBlock Grid.Column="0" Text="{Binding TimeText}" Classes="mono" Opacity="0.5" FontSize="12"
+                                               VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                    <Border Grid.Column="1" Classes="kindBadge" Tag="{Binding Tag}">
+                                        <TextBlock Text="{Binding KindText}" FontSize="11.5" FontWeight="SemiBold"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="2" Classes="mono recText" Tag="{Binding Tag}" Text="{Binding Message}"
+                                               TextWrapping="Wrap" VerticalAlignment="Top"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </TabItem>
+    </TabControl>
+
+    <!-- 检索中遮罩 -->
+    <Border Classes="busyOverlay" IsVisible="{Binding IsBusy}"
+            AutomationProperties.AutomationId="panel-busy" AutomationProperties.Name="检索中">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
+            <ProgressBar IsIndeterminate="True" Width="240"/>
+            <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="13"/>
+        </StackPanel>
+    </Border>
+    </Panel>
+</UserControl>

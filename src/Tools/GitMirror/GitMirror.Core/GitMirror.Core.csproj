@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- 同步记录写进统一的 SQLite 库（Toolkit.Shell 的 SqliteStore，同流量监控的先例） -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Toolkit.Shell\Toolkit.Shell.csproj" />
+  </ItemGroup>
+
+</Project>

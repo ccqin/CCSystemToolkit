@@ -1,0 +1,217 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GitMirror.Ui.Views"
+        xmlns:cvt="using:GitMirror.Ui.ViewModels"
+        x:Class="GitMirror.Ui.Views.SiteEditWindow"
+        Title="GitLab 站点设置"
+        Width="680" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.testResult[Tag=ok]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+        <Style Selector="TextBlock.testResult[Tag=fail]">
+            <Setter Property="Foreground" Value="#D13438"/>
+        </Style>
+        <Style Selector="TextBlock.testResult[Tag=busy]">
+            <Setter Property="Foreground" Value="#8A8A8A"/>
+        </Style>
+        <!-- 连得上但令牌范围不足以推送 -->
+        <Style Selector="TextBlock.testResult[Tag=warn]">
+            <Setter Property="Foreground" Value="#CA5010"/>
+        </Style>
+
+        <!-- 「权限怎么配」气泡里的文字：说明行 / 清单的分组 / 清单的权限项 / 清单的用途 -->
+        <Style Selector="TextBlock.permNote">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Opacity" Value="0.8"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.permLine">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.permGroup">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+        <Style Selector="TextBlock.permItem">
+            <Setter Property="FontSize" Value="12.5"/>
+        </Style>
+        <Style Selector="TextBlock.permDesc">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <!-- Fluent 主题把气泡最宽限制在 456（WinUI 的约定）：这个气泡是「截图 + 清单」两栏，要放宽 -->
+        <Style Selector="FlyoutPresenter.permFlyout">
+            <Setter Property="MaxWidth" Value="1000"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="*,Auto" Margin="18,14,18,12">
+        <StackPanel Grid.Row="0" Spacing="10">
+            <Grid ColumnDefinitions="Auto,170,Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="名称" VerticalAlignment="Center" Opacity="0.7"/>
+                <TextBox Grid.Column="1" Text="{Binding NameInput}" PlaceholderText="如：公司 GitLab"
+                         AutomationProperties.AutomationId="input-site-name" AutomationProperties.Name="站点名称"/>
+                <TextBlock Grid.Column="2" Text="GitLab 地址" VerticalAlignment="Center" Opacity="0.7" Margin="6,0,0,0"/>
+                <TextBox Grid.Column="3" Classes="mono" Text="{Binding BaseUrlInput}"
+                         PlaceholderText="站点根地址，如 https://gitlab.com（不要带后面的 /组/项目）"
+                         ToolTip.Tip="填 GitLab 的站点根地址：GitLab.com 填 https://gitlab.com；自建实例填 https://你的域名（部署在子路径下时只填到那一级，如 https://主机/gitlab）。不要粘贴某个项目的页面地址。"
+                         AutomationProperties.AutomationId="input-site-url" AutomationProperties.Name="GitLab地址"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="访问令牌" VerticalAlignment="Center" Opacity="0.7"/>
+                <TextBox Grid.Column="1" Classes="mono" Text="{Binding TokenInput}" PasswordChar="*"
+                         ToolTip.Tip="GitLab 的个人 / 项目 / 群组访问令牌。经典令牌勾 api；精细权限令牌要 Project: Read 和 Code: Push（建议再加 Code: Download）。点右边的「权限怎么配」有 GitLab 令牌页面的截图。"
+                         AutomationProperties.AutomationId="input-site-token" AutomationProperties.Name="访问令牌"/>
+                <!-- 令牌权限说明做成气泡：不占弹窗的高度，点一下才弹；令牌不对或权限不够时自动弹出（见 SiteEditWindow.axaml.cs）。
+                     清单的分组、顺序照 GitLab 令牌页面，左边的截图就是照它勾出来的样例 -->
+                <Button Name="BtnTokenPerms" Grid.Column="2" Classes="flat" Content="❓ 权限怎么配" Padding="10,0" FontWeight="SemiBold"
+                        ToolTip.Tip="令牌权限怎么配：经典令牌勾 api；精细权限令牌要 Project: Read 和 Code: Push。点开有 GitLab 令牌页面的截图"
+                        AutomationProperties.AutomationId="btn-tokenperms" AutomationProperties.Name="令牌权限怎么配">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom" FlyoutPresenterClasses="permFlyout">
+                            <ScrollViewer MaxHeight="500" HorizontalScrollBarVisibility="Disabled">
+                                <Grid ColumnDefinitions="Auto,640" ColumnSpacing="18" Margin="6,2">
+                                    <!-- 左：GitLab 令牌页面（精细权限令牌）的截图，照着勾 -->
+                                    <StackPanel Grid.Column="0" Spacing="6" Width="252" VerticalAlignment="Top">
+                                        <TextBlock Classes="permNote"
+                                                   Text="GitLab 令牌页面（精细权限令牌）的截图：照着勾最省事，最少只要右边标「必需」的两项"/>
+                                        <Border BorderThickness="1" CornerRadius="4" ClipToBounds="True" Background="White" BorderBrush="#C8C8C8">
+                                            <Image Source="avares://GitMirror.Ui/Assets/gitlab-token-permissions.png"
+                                                   Stretch="Uniform" MaxHeight="440"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                   AutomationProperties.AutomationId="img-tokenperms" AutomationProperties.Name="GitLab 令牌权限页面截图"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- 右：文字说明，清单与左边的截图一一对应 -->
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <TextBlock FontSize="14.5" FontWeight="SemiBold" Text="令牌权限怎么配"/>
+                                        <TextBlock Classes="permNote"
+                                                   Text="创建入口：头像 → Edit profile → Access → Personal access tokens，在「Generate token」下拉里选一种"
+                                                   AutomationProperties.AutomationId="tb-perm-howto" AutomationProperties.Name="令牌创建入口"/>
+                                        <TextBlock Classes="permLine" FontWeight="SemiBold"
+                                                   Text="经典令牌（Legacy token，最省事）：范围勾 api 就够了，下面的清单不用看。"
+                                                   AutomationProperties.AutomationId="tb-perm-legacy" AutomationProperties.Name="经典令牌权限"/>
+                                        <TextBlock Classes="permLine" FontWeight="SemiBold"
+                                                   Text="精细权限令牌（Fine-grained token）：访问范围选「我有权访问的所有群组和项目，包括未来新增的」，再按下面三组勾——分组、顺序和名称都与左边的截图一致。"
+                                                   AutomationProperties.AutomationId="tb-perm-finegrained" AutomationProperties.Name="精细令牌权限"/>
+                                        <Grid ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="5" Margin="0,2,0,0">
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="permNote" Text="令牌页面里的分组"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Classes="permNote" Text="勾哪一项"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Classes="permNote" Text="用在哪"/>
+                                            <TextBlock Grid.Row="1" Grid.RowSpan="3" Grid.Column="0" Classes="permGroup" Text="组和项目权限"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono permItem" Text="Projects → Project: Read"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Classes="permDesc"><Run Foreground="#D13438" FontWeight="SemiBold">必需</Run><Run> · 检索项目列表、读取项目信息（含当初的导入源）</Run></TextBlock>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono permItem" Text="Repository → Code 行勾 Push"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="2" Classes="permDesc"><Run Foreground="#D13438" FontWeight="SemiBold">必需</Run><Run> · 把代码推送到 GitLab</Run></TextBlock>
+
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono permItem" Text="Repository → Code 行勾 Download"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="2" Classes="permDesc"><Run Foreground="#CA5010" FontWeight="SemiBold">建议</Run><Run> · 读取 GitLab 仓库现状来比对差异</Run></TextBlock>
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="permGroup" Text="用户权限"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Classes="mono permItem" Text="System Access → Personal Access Token: Read"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="2" Classes="permDesc"><Run FontWeight="SemiBold">可选</Run><Run> · 测试连接时列出令牌的授权</Run></TextBlock>
+
+                                            <TextBlock Grid.Row="5" Grid.RowSpan="2" Grid.Column="0" Classes="permGroup" Text="全局权限"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="1" Classes="mono permItem" Text="System Access → Metadata: Read"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="2" Classes="permDesc"><Run FontWeight="SemiBold">可选</Run><Run> · 显示 GitLab 版本号</Run></TextBlock>
+
+                                            <TextBlock Grid.Row="6" Grid.Column="1" Classes="mono permItem" Text="System Access → User: Read"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="2" Classes="permDesc"><Run FontWeight="SemiBold">可选</Run><Run> · 显示当前用户名</Run></TextBlock>
+                                        </Grid>
+                                        <TextBlock Classes="permNote"
+                                                   Text="「可选」的三项只影响界面显示，不勾完全不影响同步。不勾 Code: Download 也能同步：工具改用试推比对差异，只是看不到 GitLab 上多出来的分支，强制覆盖也没有并发保护。"
+                                                   AutomationProperties.AutomationId="tb-perm-notes" AutomationProperties.Name="令牌权限补充说明"/>
+                                        <TextBlock Classes="permNote"
+                                                   Text="推送到受保护的分支（GitLab.com 默认保护默认分支）要求令牌持有人在项目里至少是维护者。推送方式选 SSH 时推送不走令牌，Code: Push 可以不给。"/>
+                                        <TextBlock Classes="permNote"
+                                                   Text="GitHub 那一侧：上游是公共仓库不需要任何凭据；是私有仓库才要填 GitHub 令牌（经典令牌勾 repo，fine-grained 给 Contents: Read-only）。"
+                                                   AutomationProperties.AutomationId="tb-perm-github" AutomationProperties.Name="GitHub令牌权限"/>
+                                    </StackPanel>
+                                </Grid>
+                            </ScrollViewer>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <TextBlock Grid.Column="3" Text="GitHub 令牌" VerticalAlignment="Center" Opacity="0.7" Margin="6,0,0,0"/>
+                <TextBox Grid.Column="4" Classes="mono" Text="{Binding GitHubTokenInput}" PasswordChar="*" PlaceholderText="（可选）私有仓库才需要"
+                         ToolTip.Tip="上游是 GitHub 私有仓库、且走本机中转时用它读取；公共仓库留空。本机 git 已有 GitHub 凭据时也可以不填。"
+                         AutomationProperties.AutomationId="input-site-githubtoken" AutomationProperties.Name="GitHub令牌"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,170,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="同步引擎" VerticalAlignment="Center" Opacity="0.7"/>
+                <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:SiteEditWindowViewModel.Engines}" SelectedIndex="{Binding EngineIndex}"
+                          AutomationProperties.AutomationId="combo-site-engine" AutomationProperties.Name="同步引擎"/>
+                <TextBlock Grid.Column="2" Text="{Binding EngineHint}" Opacity="0.65" FontSize="12" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Margin="6,0"
+                           AutomationProperties.AutomationId="tb-enginehint" AutomationProperties.Name="引擎说明"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,170,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="推送方式" VerticalAlignment="Center" Opacity="0.7"/>
+                <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:SiteEditWindowViewModel.Transports}" SelectedIndex="{Binding TransportIndex}"
+                          AutomationProperties.AutomationId="combo-site-transport" AutomationProperties.Name="推送方式"/>
+                <TextBlock Grid.Column="2" Text="{Binding TransportHint}" Opacity="0.65" FontSize="12" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Margin="6,0"
+                           AutomationProperties.AutomationId="tb-transporthint" AutomationProperties.Name="推送方式说明"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="GitHub 代理" VerticalAlignment="Center" Opacity="0.7"/>
+                <TextBox Grid.Column="1" Classes="mono" Text="{Binding GitHubProxyInput}"
+                         PlaceholderText="留空 = 沿用 Windows 系统代理；填 direct = 直连；或填 http://127.0.0.1:7890"
+                         ToolTip.Tip="从 GitHub 取代码时 git 走的代理（git 自己不读 Windows 系统代理）。留空沿用系统代理——Clash 等代理软件的「系统代理」开关打开即可；只对 github.com 生效，访问 GitLab 不走它。"
+                         AutomationProperties.AutomationId="input-site-ghproxy" AutomationProperties.Name="GitHub代理"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="上游 URL 模板" VerticalAlignment="Center" Opacity="0.7"/>
+                <TextBox Grid.Column="1" Classes="mono" Text="{Binding UpstreamTemplateInput}" PlaceholderText="{Binding TemplateWatermark}"
+                         ToolTip.Tip="{Binding TemplateHint}"
+                         AutomationProperties.AutomationId="input-site-template" AutomationProperties.Name="上游URL模板"/>
+            </Grid>
+            <WrapPanel>
+                <CheckBox Content="默认勾选强制覆盖" IsChecked="{Binding ForceDefault}" Margin="0,0,18,4"
+                          ToolTip.Tip="进入工具时默认勾上「强制覆盖分叉分支」（仍要点「确认继续」才会执行）。"
+                          AutomationProperties.AutomationId="chk-site-force" AutomationProperties.Name="默认强制覆盖"/>
+                <CheckBox Content="默认勾选删除已删引用" IsChecked="{Binding PruneDefault}" Margin="0,0,18,4"
+                          ToolTip.Tip="进入工具时默认勾上「删除上游已删的分支/标签」（仍要点「确认继续」才会执行）。"
+                          AutomationProperties.AutomationId="chk-site-prune" AutomationProperties.Name="默认删除已删引用"/>
+                <CheckBox Content="忽略 TLS 证书错误" IsChecked="{Binding IgnoreTlsErrors}" Margin="0,0,18,4"
+                          ToolTip.Tip="内网自签名证书的 GitLab 连不上时勾选（会跳过证书校验）。"
+                          AutomationProperties.AutomationId="chk-site-tls" AutomationProperties.Name="忽略TLS证书错误"/>
+                <CheckBox Content="同步 Git LFS 对象" IsChecked="{Binding SyncLfs}"
+                          ToolTip.Tip="上游用 Git LFS 存大文件时勾选：LFS 对象随代码一起同步（需要本机装有 git-lfs）。不勾时只同步代码，LFS 文件在 GitLab 上是指针。"
+                          AutomationProperties.AutomationId="chk-site-lfs" AutomationProperties.Name="同步GitLFS对象"/>
+            </WrapPanel>
+
+            <!-- 就地测试连接：用当前填写内容（不必先保存），结果彩色显示，填错当场改 -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,2,0,0">
+                <Button Grid.Column="0" Content="🔌 测试连接" Padding="14,5" IsEnabled="{Binding !Testing}"
+                        Command="{Binding TestConnectionCommand}"
+                        ToolTip.Tip="用当前填写的内容连接 GitLab（不保存站点）。"
+                        AutomationProperties.AutomationId="btn-site-test" AutomationProperties.Name="测试连接"/>
+                <TextBlock Grid.Column="1" Classes="testResult" Tag="{Binding TestState}" Text="{Binding TestResult}"
+                           FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="tb-site-testresult" AutomationProperties.Name="测试结果"/>
+            </Grid>
+
+            <TextBlock Text="{Binding ErrorText}" Foreground="#D13438" FontSize="12.5" TextWrapping="Wrap"
+                       IsVisible="{Binding ErrorText, Converter={x:Static cvt:Converters.StringNotNullOrEmpty}}"/>
+            <TextBlock Text="ℹ 令牌明文保存在本机 %LOCALAPPDATA%\SystemToolkit\gitmirror-sites.json，注意保管。同步项目需要令牌持有人有维护者及以上权限。"
+                       Opacity="0.5" FontSize="11.5" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="取消" Padding="20,6" Click="CancelClick"
+                    AutomationProperties.AutomationId="btn-site-cancel" AutomationProperties.Name="取消"/>
+            <Button Content="保存" Classes="accent" Padding="20,6" Click="OkClick"
+                    AutomationProperties.AutomationId="btn-site-ok" AutomationProperties.Name="保存站点"/>
+        </StackPanel>
+    </Grid>
+</Window>

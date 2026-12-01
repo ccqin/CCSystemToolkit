@@ -216,6 +216,21 @@ public sealed class TransferMcpRuntime : IMcpServiceDefinition
             },
             new JsonObject
             {
+                ["name"] = "delete_remote_file",
+                ["description"] = "删除远程文件（FTP/SFTP/SCP 三协议均支持；目录不行——列目录先 list_remote_dir 确认路径）。删除不可恢复，路径给全。",
+                ["inputSchema"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject
+                    {
+                        ["site"] = new JsonObject { ["type"] = "string", ["description"] = "站点名（list_transfer_sites 查询）" },
+                        ["remote_path"] = new JsonObject { ["type"] = "string", ["description"] = "远程文件完整路径（如 /root/old firmware.bin）" },
+                    },
+                    ["required"] = new JsonArray("site", "remote_path"),
+                },
+            },
+            new JsonObject
+            {
                 ["name"] = "get_transfer_status",
                 ["description"] = "查询文件传输服务当前状态（站点数、本次运行传输次数）。",
                 ["inputSchema"] = new JsonObject
@@ -235,6 +250,7 @@ public sealed class TransferMcpRuntime : IMcpServiceDefinition
             "transfer_file" => TransferBySite(args),
             "transfer_file_direct" => TransferDirect(args),
             "list_remote_dir" => ListRemoteDir(args),
+            "delete_remote_file" => DeleteRemoteFile(args),
             "get_transfer_status" => GetStatus(),
             _ => throw new InvalidOperationException($"未知工具：{name}"),
         };
@@ -341,6 +357,19 @@ public sealed class TransferMcpRuntime : IMcpServiceDefinition
             sb.Append("- ").Append(isDir ? "[目录] " : "").Append(name)
               .AppendLine(isDir ? "" : $"（{FormatBytes(size)}）");
         return sb.ToString().TrimEnd();
+    }
+
+    private string DeleteRemoteFile(JsonElement args)
+    {
+        var siteName = McpHttpServer.ArgString(args, "site")
+            ?? throw new InvalidOperationException("缺少参数 site（站点名）");
+        var site = TransferSiteStore.Find(siteName)
+            ?? throw new InvalidOperationException($"站点「{siteName}」不存在");
+        var remote = McpHttpServer.ArgString(args, "remote_path")
+            ?? throw new InvalidOperationException("缺少参数 remote_path");
+        TransferServices.DeleteRemoteFile(site, remote);
+        RaiseDone($"🗑 删除 {site.ProtocolText} {site.Name} · {remote}");
+        return $"✅ 已删除 {remote}（{site.ProtocolText} {site.Name}）。";
     }
 
     private string GetStatus()

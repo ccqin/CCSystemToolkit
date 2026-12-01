@@ -37,6 +37,68 @@ public static class TransferServices
         };
     }
 
+    /// <summary>删除远程文件（FTP DeleteFile / SFTP Delete / SCP 走 SSH rm -f；目录不支持）。</summary>
+    public static void DeleteRemoteFile(TransferSite site, string remotePath)
+    {
+        switch (site.Protocol)
+        {
+            case TransferProtocol.Ftp:
+            {
+                using var client = new FtpClient(site.Host)
+                {
+                    Port = site.EffectivePort,
+                    Credentials = new System.Net.NetworkCredential(site.Username, site.Password),
+                    Config = new FtpConfig { ConnectTimeout = 15000, EncryptionMode = FtpEncryptionMode.None },
+                };
+                client.Connect();
+                try
+                {
+                    if (!client.FileExists(remotePath))
+                        throw new InvalidOperationException($"远程文件不存在：{remotePath}");
+                    client.DeleteFile(remotePath);
+                }
+                finally
+                {
+                    try { client.Disconnect(); } catch { }
+                }
+                break;
+            }
+            case TransferProtocol.Sftp:
+            {
+                using var sftp = new SftpClient(SshConnection(site));
+                sftp.Connect();
+                try
+                {
+                    if (!sftp.Exists(remotePath) || sftp.GetAttributes(remotePath).IsDirectory)
+                        throw new InvalidOperationException($"远程文件不存在（或是个目录）：{remotePath}");
+                    sftp.DeleteFile(remotePath);
+                }
+                finally
+                {
+                    try { sftp.Disconnect(); } catch { }
+                }
+                break;
+            }
+            default:
+            {
+                using var ssh = new SshClient(SshConnection(site));
+                ssh.Connect();
+                try
+                {
+                    var quoted = remotePath.Replace("\"", "\\\"");
+                    var result = ssh.RunCommand($"rm -f -- \"{quoted}\"");
+                    if (result.Error.Length > 0)
+                        throw new InvalidOperationException("rm 失败：" + result.Error.Trim());
+                }
+                finally
+                {
+                    try { ssh.Disconnect(); } catch { }
+                }
+                break;
+            }
+        }
+    }
+
     /// <summary>测试站点连通性与认证（FTP 登录 / SFTP·SCP SSH 认证；失败抛带原因的异常）。</summary>
     public static void TestConnection(TransferSite site)
     {

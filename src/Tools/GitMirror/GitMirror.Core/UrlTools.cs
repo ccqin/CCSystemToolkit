@@ -107,6 +107,31 @@ public static class UrlTools
     public static string TrimDotGit(string? url) =>
         url is not null && url.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? url[..^4] : url ?? "";
 
+    /// <summary>scp 写法里的仓库路径（git@host:owner/repo 的 owner/repo）。</summary>
+    private static readonly Regex ScpPathPattern = new(@"^[^@/\s]+@([^:/\s]+):(.+)$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// 把 git 地址换成能在浏览器里打开的网页地址：去掉结尾的 .git；
+    /// ssh 写法（git@host:owner/repo、ssh://git@host[:端口]/owner/repo）换成 https://host/owner/repo。
+    /// 不是网页地址（本地路径等）返回 null。
+    /// </summary>
+    public static string? ToWebUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        var text = TrimDotGit(url.Trim());
+        var scp = ScpPathPattern.Match(text);
+        if (scp.Success) return $"https://{scp.Groups[1].Value}/{scp.Groups[2].Value}";
+        if (text.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = text["ssh://".Length..];
+            var slash = rest.IndexOf('/');
+            var authority = (slash < 0 ? rest : rest[..slash]).Split('@')[^1];
+            var host = authority.Contains(':') ? authority[..authority.LastIndexOf(':')] : authority;
+            return slash < 0 ? $"https://{host}/" : $"https://{host}/{rest[(slash + 1)..]}";
+        }
+        return IsHttp(text) ? text : null;
+    }
+
     /// <summary>规范化站点根地址：补 https://、去尾部斜杠；格式不对抛中文异常。</summary>
     public static string NormalizeBaseUrl(string? input)
     {

@@ -593,7 +593,7 @@ public sealed class RelaySyncService
         return new ChangeLog
         {
             ProjectPath = projectPath,
-            UpstreamUrl = UrlTools.TrimDotGit(UpstreamDisplay),
+            UpstreamUrl = UrlTools.ToWebUrl(UpstreamDisplay) ?? UrlTools.TrimDotGit(UpstreamDisplay),
             GitLabWebUrl = _gitlabWebUrl,
             DefaultBranch = defaultName,
             DefaultBranchOid = plan.DefaultBranchOid,

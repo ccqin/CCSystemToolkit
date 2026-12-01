@@ -65,6 +65,38 @@
         <Style Selector="TextBlock.recText[Tag=Done]">
             <Setter Property="Foreground" Value="#107C10"/>
         </Style>
+        <!-- 上游地址链接：看起来像超链接（主题色、手型光标、悬停下划线）。
+             用 Button 而不是 TextBlock：整格好点，UIA 也能按 AutomationId Invoke -->
+        <Style Selector="Button.upstreamLink">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 宿主的全局样式会给悬停 / 按下的按钮加底色：这里压回透明，只用下划线表示可以点 -->
+        <Style Selector="Button.upstreamLink:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.upstreamLink:pressed">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.upstreamLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+        </Style>
+        <!-- 下划线直接按可视树找按钮里的文字：写成「/template/ ContentPresenter#PART_ContentPresenter TextBlock」
+             （模板匹配后再接后代）匹配不到，无界面渲染实测悬停后没有下划线 -->
+        <Style Selector="Button.upstreamLink:pointerover TextBlock">
+            <Setter Property="TextDecorations" Value="Underline"/>
+        </Style>
+        <Style Selector="Button.upstreamLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -212,7 +244,29 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="上游地址" Binding="{Binding UpstreamDisplay}" Width="2*"/>
+                            <!-- 上游地址：能换算出网页地址的（含 ssh 写法）是链接，点一下在浏览器里打开上游仓库页面；
+                                 本地路径这类不是网页地址的按普通文字显示。放不下时省略号，悬停看全 -->
+                            <DataGridTemplateColumn Header="上游地址" Width="2*" SortMemberPath="UpstreamDisplay">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Panel>
+                                            <Button Classes="upstreamLink"
+                                                    Command="{Binding $parent[UserControl].DataContext.OpenUpstreamCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    IsVisible="{Binding HasUpstreamLink}"
+                                                    ToolTip.Tip="{Binding UpstreamTip}"
+                                                    AutomationProperties.AutomationId="btn-openupstream"
+                                                    AutomationProperties.Name="{Binding ProjectPath, StringFormat='打开 {0} 的上游'}">
+                                                <!-- 文字直接当按钮内容（继承行的数据上下文）；放进 ContentTemplate 的话绑的是 Content，这里没有 Content，文字是空的 -->
+                                                <TextBlock Text="{Binding UpstreamDisplay}" TextTrimming="CharacterEllipsis"/>
+                                            </Button>
+                                            <TextBlock Text="{Binding UpstreamDisplay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       IsVisible="{Binding UpstreamNotWeb}"
+                                                       ToolTip.Tip="{Binding UpstreamTip}"/>
+                                        </Panel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="默认分支" Binding="{Binding DefaultBranch}" Width="96"/>
                             <DataGridTextColumn Header="权限" Binding="{Binding AccessText}" Width="64"/>
                             <DataGridTextColumn Header="最后活动" Binding="{Binding LastActivityText}" Width="100"/>

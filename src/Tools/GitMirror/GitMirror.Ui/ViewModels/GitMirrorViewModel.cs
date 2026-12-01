@@ -83,6 +83,20 @@ public partial class ProjectRowViewModel : ObservableObject
     public string UpstreamDisplay => UrlTools.TrimDotGit(UpstreamUrl);
     public bool HasUpstream => UpstreamUrl.Length > 0;
 
+    /// <summary>能在浏览器里打开的上游网页地址（ssh 写法换成 https）；不是网页地址（本地路径等）时为 null。</summary>
+    public string? UpstreamWebUrl => UrlTools.ToWebUrl(UpstreamUrl);
+
+    /// <summary>上游地址是链接：表格里点一下在浏览器里打开。</summary>
+    public bool HasUpstreamLink => UpstreamWebUrl is not null;
+
+    /// <summary>上游不是网页地址（本地路径等）：表格里按普通文字显示，不画成链接。</summary>
+    public bool UpstreamNotWeb => UpstreamUrl.Length > 0 && UpstreamWebUrl is null;
+
+    /// <summary>上游地址的悬停提示。</summary>
+    public string UpstreamTip => UpstreamWebUrl is { } web
+        ? $"在浏览器里打开上游：{web}"
+        : UpstreamNotWeb ? $"上游地址：{UpstreamDisplay}（不是网页地址，没法在浏览器里打开）" : "";
+
     public string BadgeText => Model.Mirror
         ? "GitLab 镜像"
         : UrlTools.IsGitHub(UpstreamUrl) ? "GitHub" : UrlTools.HostOf(UpstreamUrl) ?? "";
@@ -102,6 +116,10 @@ public partial class ProjectRowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(UpstreamDisplay));
         OnPropertyChanged(nameof(HasUpstream));
+        OnPropertyChanged(nameof(UpstreamWebUrl));
+        OnPropertyChanged(nameof(HasUpstreamLink));
+        OnPropertyChanged(nameof(UpstreamNotWeb));
+        OnPropertyChanged(nameof(UpstreamTip));
         OnPropertyChanged(nameof(BadgeText));
         OnPropertyChanged(nameof(BadgeTag));
     }
@@ -685,6 +703,20 @@ public partial class GitMirrorViewModel : ObservableObject
     [RelayCommand]
     private void OpenProject(ProjectRowViewModel? row) => OpenUrl((row ?? Sel)?.Model.WebUrl);
 
+    /// <summary>点表格里的上游地址：在浏览器里打开上游仓库页面（顺带选中这一行）。</summary>
+    [RelayCommand]
+    private void OpenUpstream(ProjectRowViewModel? row)
+    {
+        if (row is null) return;
+        Sel = row;
+        if (row.UpstreamWebUrl is not { } url)
+        {
+            Note($"△ {row.ProjectPath} 的上游地址不是网页地址，没法在浏览器里打开");
+            return;
+        }
+        OpenUrl(url);
+    }
+
     [RelayCommand]
     private async Task CopyUpstream()
     {
@@ -740,7 +772,7 @@ public partial class GitMirrorViewModel : ObservableObject
         }
     }
 
-    private static void OpenUrl(string? url)
+    private void OpenUrl(string? url)
     {
         if (!UrlTools.IsHttp(url ?? "")) return;
         try
@@ -749,7 +781,8 @@ public partial class GitMirrorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Debug.WriteLine("打开链接失败：" + ex.Message);
+            // 打不开要让用户看见（没有默认浏览器、协议没关联等），不能只写调试输出
+            Note("✘ 打开链接失败：" + ex.Message + "（地址：" + url + "）");
         }
     }
 

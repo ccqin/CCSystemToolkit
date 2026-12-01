@@ -1,0 +1,209 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TelnetMcpTool.Ui.ViewModels"
+             x:Class="TelnetMcpTool.Ui.Views.TelnetMcpView">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.mcpState[Tag=Running]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+        <Style Selector="TextBlock.mcpState[Tag=Stopped]">
+            <Setter Property="Foreground" Value="#8A8A8A"/>
+        </Style>
+        <!-- 方向徽标底色（Tag 绑定方向名） -->
+        <Style Selector="Border.dirBadge">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=AiToHost]">
+            <Setter Property="Background" Value="#26107C10"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=ManualToHost]">
+            <Setter Property="Background" Value="#29B25E00"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=FromHost]">
+            <Setter Property="Background" Value="#260078D4"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=AiCall]">
+            <Setter Property="Background" Value="#336B69D6"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=Info]">
+            <Setter Property="Background" Value="#266B6B6B"/>
+        </Style>
+        <Style Selector="Border.dirBadge[Tag=Error]">
+            <Setter Property="Background" Value="#26D13438"/>
+        </Style>
+        <Style Selector="TextBlock.msgText[Tag=AiToHost]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+        <Style Selector="TextBlock.msgText[Tag=ManualToHost]">
+            <Setter Property="Foreground" Value="#B25E00"/>
+        </Style>
+        <Style Selector="TextBlock.msgText[Tag=FromHost]">
+            <Setter Property="Foreground" Value="#0078D4"/>
+        </Style>
+        <Style Selector="TextBlock.msgText[Tag=AiCall]">
+            <Setter Property="Foreground" Value="#6B69D6"/>
+        </Style>
+        <Style Selector="TextBlock.msgText[Tag=Error]">
+            <Setter Property="Foreground" Value="#D13438"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="20,12">
+
+        <!-- 顶部：连接参数 + MCP 服务状态 -->
+        <Border DockPanel.Dock="Top" Classes="card" Padding="12,8" Margin="0,0,0,8">
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,170,Auto,66,Auto,90,Auto,110,Auto,130,Auto,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock Grid.Column="0" Text="🖥️ Telnet MCP" FontSize="16" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox Grid.Column="1" Classes="mono" Text="{Binding HostInput}" PlaceholderText="主机地址（IP / 域名）"
+                             AutomationProperties.AutomationId="input-host" AutomationProperties.Name="主机地址"/>
+                    <TextBlock Grid.Column="2" Text="端口" VerticalAlignment="Center" Opacity="0.65"/>
+                    <TextBox Grid.Column="3" Classes="mono" Text="{Binding PortInput}" PlaceholderText="23"
+                             AutomationProperties.AutomationId="input-port" AutomationProperties.Name="端口"/>
+                    <TextBlock Grid.Column="4" Text="编码" VerticalAlignment="Center" Opacity="0.65"/>
+                    <ComboBox Grid.Column="5" ItemsSource="{x:Static vm:TelnetMcpViewModel.Encodings}"
+                              SelectedIndex="{Binding EncodingIndex}" HorizontalAlignment="Stretch"
+                              AutomationProperties.AutomationId="combo-encoding" AutomationProperties.Name="编码"/>
+                    <TextBlock Grid.Column="6" Text="用户名" VerticalAlignment="Center" Opacity="0.65"/>
+                    <TextBox Grid.Column="7" Classes="mono" Text="{Binding UsernameInput}" PlaceholderText="（可选）自动登录"
+                             AutomationProperties.AutomationId="input-username" AutomationProperties.Name="用户名"/>
+                    <TextBlock Grid.Column="8" Text="密码" VerticalAlignment="Center" Opacity="0.65"
+                              ToolTip.Tip="只在本会话内使用，不保存到磁盘。"/>
+                    <TextBox Grid.Column="9" Classes="mono" Text="{Binding PasswordInput}" PasswordChar="*"
+                             PlaceholderText="（可选，不保存）"
+                             AutomationProperties.AutomationId="input-password" AutomationProperties.Name="密码"/>
+                    <Button Grid.Column="10" Content="🔗 连接" Classes="accent" Padding="12,5"
+                            Command="{Binding ConnectCommand}" IsVisible="{Binding !Connected}"
+                            AutomationProperties.AutomationId="btn-connect" AutomationProperties.Name="连接"/>
+                    <Button Grid.Column="10" Content="⏏ 断开" Padding="12,5"
+                            Command="{Binding DisconnectCommand}" IsVisible="{Binding Connected}"
+                            AutomationProperties.AutomationId="btn-disconnect" AutomationProperties.Name="断开"/>
+                    <TextBlock Grid.Column="11" Text="{Binding ConnStatusText}" VerticalAlignment="Center" Opacity="0.7"
+                              TextTrimming="CharacterEllipsis" Margin="4,0,0,0"
+                              AutomationProperties.AutomationId="tb-connstatus" AutomationProperties.Name="连接状态"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Grid.Column="0" Text="MCP 服务" VerticalAlignment="Center" Opacity="0.65"/>
+                    <TextBlock Grid.Column="1" Classes="mcpState" Tag="{Binding McpStateTag}"
+                               Text="{Binding McpStatusText}" FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="tb-mcpstate" AutomationProperties.Name="MCP服务状态"/>
+                    <TextBlock Grid.Column="2" Classes="mono" Text="{Binding McpUrl}" Opacity="0.75" VerticalAlignment="Center"/>
+                    <Button Grid.Column="4" Content="▶ 启动服务" Classes="accent" Padding="10,4"
+                            Command="{Binding StartMcpCommand}" IsVisible="{Binding !McpRunning}"
+                            AutomationProperties.AutomationId="btn-mcpstart" AutomationProperties.Name="启动MCP服务"/>
+                    <Button Grid.Column="5" Content="■ 停用工具" Padding="10,4"
+                            Command="{Binding StopMcpCommand}" IsVisible="{Binding McpRunning}"
+                            AutomationProperties.AutomationId="btn-mcpstop" AutomationProperties.Name="停用工具"/>
+                    <Button Grid.Column="6" Content="⚙ 设置…" Padding="10,4"
+                            Command="{Binding OpenMcpSettingsCommand}"
+                            AutomationProperties.AutomationId="btn-mcpsettings" AutomationProperties.Name="MCP服务设置"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 底部：手动发送 -->
+        <Border DockPanel.Dock="Bottom" Classes="card" Padding="12,8" Margin="0,8,0,0">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="手动发送" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="附加回车" VerticalAlignment="Center" Opacity="0.65"
+                               ToolTip.Tip="命令末尾自动附加 \r\n（telnet 交互式命令需要）。"/>
+                    <ToggleSwitch IsChecked="{Binding AppendNewline}"
+                                  AutomationProperties.AutomationId="chk-appendnl" AutomationProperties.Name="附加回车"/>
+                </StackPanel>
+                <TextBox Grid.Column="4" Classes="mono" Text="{Binding ManualText}"
+                         PlaceholderText="输入要发送的命令（支持 \r \n 转义，回车发送）"
+                         AutomationProperties.AutomationId="input-manualdata" AutomationProperties.Name="手动发送内容">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding ManualSendCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="5" Content="发送" Classes="accent" Padding="14,4"
+                        Command="{Binding ManualSendCommand}"
+                        AutomationProperties.AutomationId="btn-send" AutomationProperties.Name="发送"/>
+            </Grid>
+        </Border>
+
+        <!-- 主体：收发监控 -->
+        <Border Classes="card" Padding="8,6,8,8">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="10"
+                      Margin="4,0,4,4">
+                    <TextBlock Grid.Column="0" Text="📋 交互监控" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Text="HEX 显示" VerticalAlignment="Center" Opacity="0.65"
+                                   ToolTip.Tip="切换数据显示格式（文本 / 十六进制）。"/>
+                        <ToggleSwitch IsChecked="{Binding HexMode}"
+                                      AutomationProperties.AutomationId="chk-hexmode" AutomationProperties.Name="HEX显示"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Text="自动滚动" VerticalAlignment="Center" Opacity="0.65"/>
+                        <ToggleSwitch IsChecked="{Binding AutoScroll}"
+                                      AutomationProperties.AutomationId="chk-autoscroll" AutomationProperties.Name="自动滚动"/>
+                    </StackPanel>
+                    <Button Grid.Column="3" Content="清空" Padding="10,4"
+                            Command="{Binding ClearLogCommand}"
+                            AutomationProperties.AutomationId="btn-clearlog" AutomationProperties.Name="清空监控"/>
+                    <Button Grid.Column="4" Content="复制全部" Padding="10,4"
+                            Command="{Binding CopyAllLogCommand}"
+                            AutomationProperties.AutomationId="btn-copyall" AutomationProperties.Name="复制全部记录"/>
+                    <TextBlock Grid.Column="6" Text="{Binding StatsText}" Opacity="0.6" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="tb-stats" AutomationProperties.Name="统计"/>
+                </Grid>
+
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="4,0,4,4">
+                    <TextBlock Text="筛选" Opacity="0.6" VerticalAlignment="Center"/>
+                    <CheckBox IsChecked="{Binding FilterAll}" Content="全部"
+                              AutomationProperties.AutomationId="chk-filter-all" AutomationProperties.Name="筛选全部"/>
+                    <CheckBox IsChecked="{Binding FilterFromHost}" Content="远端返回"
+                              AutomationProperties.AutomationId="chk-filter-fromhost" AutomationProperties.Name="筛选远端返回"/>
+                    <CheckBox IsChecked="{Binding FilterAiToHost}" Content="AI→远端"
+                              AutomationProperties.AutomationId="chk-filter-ai" AutomationProperties.Name="筛选AI下发"/>
+                    <CheckBox IsChecked="{Binding FilterAiCall}" Content="AI调用"
+                              AutomationProperties.AutomationId="chk-filter-aicall" AutomationProperties.Name="筛选AI调用"/>
+                    <CheckBox IsChecked="{Binding FilterManualToHost}" Content="手动"
+                              AutomationProperties.AutomationId="chk-filter-manual" AutomationProperties.Name="筛选手动"/>
+                    <CheckBox IsChecked="{Binding FilterInfo}" Content="系统"
+                              AutomationProperties.AutomationId="chk-filter-info" AutomationProperties.Name="筛选系统"/>
+                    <CheckBox IsChecked="{Binding FilterError}" Content="错误"
+                              AutomationProperties.AutomationId="chk-filter-error" AutomationProperties.Name="筛选错误"/>
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Top" Text="暂无记录——连接主机后交互，或启动 MCP 服务让 AI 调用。"
+                           Opacity="0.5" Margin="6,6" IsVisible="{Binding Items.Count, Converter={x:Static vm:Converters.CountIsZero}}"/>
+                <ListBox x:Name="LogList" ItemsSource="{Binding FilteredItems}"
+                         SelectionMode="Multiple"
+                         SelectedItems="{Binding SelectedItems}"
+                         AutomationProperties.AutomationId="list-telnettraffic" AutomationProperties.Name="交互监控列表">
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="复制选中行" Command="{Binding CopySelectedCommand}"
+                                      AutomationProperties.AutomationId="menu-copy-selected" AutomationProperties.Name="复制选中行"/>
+                            <MenuItem Header="复制全部记录" Command="{Binding CopyAllLogCommand}"
+                                      AutomationProperties.AutomationId="menu-copy-all" AutomationProperties.Name="复制全部记录"/>
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="1,1,3,1"
+                                  AutomationProperties.Name="{Binding DisplayText}">
+                                <TextBlock Text="{Binding TimeText}" Classes="mono" Opacity="0.5" FontSize="12"
+                                           VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                <Border Grid.Column="1" Classes="dirBadge" Tag="{Binding Tag}">
+                                    <TextBlock Text="{Binding DirectionText}" FontSize="11.5" FontWeight="SemiBold"/>
+                                </Border>
+                                <TextBlock Grid.Column="2" Classes="mono msgText" Tag="{Binding Tag}" Text="{Binding DisplayText}"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Top"
+                                           ToolTip.Tip="{Binding DisplayText}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,301 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EjectHelper.Ui.Views.EjectHelperView">
+
+    <UserControl.Styles>
+        <Style Selector="Border.busyOverlay">
+            <Setter Property="Background" Value="#66000000"/>
+            <Setter Property="ZIndex" Value="100"/>
+        </Style>
+
+        <!-- 设备状态徽标（Tag 绑定 StateTag） -->
+        <Style Selector="Border.stateBadge">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.stateBadge[Tag=ok]">
+            <Setter Property="Background" Value="#26107C10"/>
+        </Style>
+        <Style Selector="Border.stateBadge[Tag=no]">
+            <Setter Property="Background" Value="#268A8A8A"/>
+        </Style>
+
+        <!-- 占用进程的类型徽标（Tag 绑定 KindTag） -->
+        <Style Selector="Border.kindBadge">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=app]">
+            <Setter Property="Background" Value="#260078D4"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=explorer]">
+            <Setter Property="Background" Value="#26B25E00"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=service]">
+            <Setter Property="Background" Value="#266B69D6"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=system]">
+            <Setter Property="Background" Value="#268A8A8A"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=com]">
+            <Setter Property="Background" Value="#268764B8"/>
+        </Style>
+        <Style Selector="Border.kindBadge[Tag=self]">
+            <Setter Property="Background" Value="#26107C10"/>
+        </Style>
+
+        <!-- 空列表提示 -->
+        <Style Selector="TextBlock.emptyHint">
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="16"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 列表标题行 -->
+        <Style Selector="TextBlock.colHead">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="Margin" Value="4,2,2,2"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <DockPanel Margin="20,12">
+
+            <!-- 顶部：标题 + 状态 + 刷新 -->
+            <Border DockPanel.Dock="Top" Classes="card" Padding="12,8" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Grid.Column="0" Text="💾 安全弹出" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.8" VerticalAlignment="Center"
+                               TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AutomationId="tb-status" AutomationProperties.Name="状态"/>
+                    <Button Grid.Column="2" Content="🔑 以管理员重启" Padding="10,4" Command="{Binding ElevateCommand}"
+                            IsVisible="{Binding !IsElevated}"
+                            ToolTip.Tip="查占用要打开别的进程的句柄表：普通权限打不开服务 / 系统进程（本机实测约 200 个）。以管理员身份重启后才能查全。弹出本身不需要管理员。"
+                            AutomationProperties.AutomationId="btn-elevatehint" AutomationProperties.Name="以管理员重启"/>
+                    <Button Grid.Column="3" Content="↻ 刷新" Padding="12,4" Command="{Binding RefreshCommand}"
+                            AutomationProperties.AutomationId="btn-refresh" AutomationProperties.Name="刷新"/>
+                </Grid>
+            </Border>
+
+            <!-- 主体：左设备 / 右占用 -->
+            <Grid ColumnDefinitions="380,8,*">
+
+                <!-- 左：可弹出设备 -->
+                <Border Grid.Column="0" Classes="card" Padding="10">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="sectionTitle" Text="{Binding DevicesHeaderText}" Margin="0,0,0,4"
+                                   AutomationProperties.AutomationId="tb-devices" AutomationProperties.Name="可弹出设备标题"/>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                            <Button Content="⏏ 安全弹出" Classes="accent" Padding="14,5" Command="{Binding EjectCommand}"
+                                    ToolTip.Tip="与任务栏「安全删除硬件」同一机制（CM_Request_Device_Eject），普通权限即可。被拒绝时右边会列出占用进程。"
+                                    AutomationProperties.AutomationId="btn-eject" AutomationProperties.Name="安全弹出"/>
+                            <Button Content="📂 打开" Padding="12,5" Command="{Binding OpenInExplorerCommand}"
+                                    ToolTip.Tip="在资源管理器里打开这个设备（多分区时打开第一个卷）。"
+                                    AutomationProperties.AutomationId="btn-open" AutomationProperties.Name="打开"/>
+                            <Button Content="🔍 查占用" Padding="12,5" Command="{Binding ScanCommand}"
+                                    ToolTip.Tip="重新扫描系统句柄表，看谁打开着这个设备上的文件 / 目录。"
+                                    AutomationProperties.AutomationId="btn-scan" AutomationProperties.Name="查占用"/>
+                        </StackPanel>
+                        <Panel>
+                            <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                                     AutomationProperties.AutomationId="list-devices" AutomationProperties.Name="可弹出设备列表">
+                                <!-- 列表项容器的 UIA 名称绑内容文本（全局规范）：uia select 按 id=item-device、name=设备名 选中 -->
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="AutomationProperties.AutomationId" Value="item-device"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="2,5">
+                                            <TextBlock Text="{Binding Glyph}" FontSize="26" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               MaxWidth="230"
+                                                               AutomationProperties.AutomationId="tb-devicename" AutomationProperties.Name="{Binding Name}"/>
+                                                    <Border Classes="stateBadge" Tag="{Binding StateTag}" IsVisible="{Binding !IsEjectable}">
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="10.5"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Classes="mono" Text="{Binding DriveLetters}" FontSize="12.5"/>
+                                                <TextBlock Text="{Binding SubText}" FontSize="11.5" Opacity="0.65" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Classes="emptyHint" Text="没有可弹出的设备。&#x0a;插上 U 盘 / 移动硬盘后会自动出现在这里。"
+                                       IsVisible="{Binding !HasDevices}" AutomationProperties.AutomationId="tb-nodevices" AutomationProperties.Name="没有可弹出设备"/>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+
+                <!-- 右：选中设备 + 占用进程 + 清理 -->
+                <Border Grid.Column="2" Classes="card" Padding="12">
+                    <Grid RowDefinitions="Auto,Auto,Auto,3*,Auto,2*,Auto" RowSpacing="6">
+
+                        <!-- 设备信息 -->
+                        <StackPanel Grid.Row="0" Spacing="3" IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Text="{Binding SelectedDevice.Name}" FontSize="15" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                                           AutomationProperties.AutomationId="tb-devicedetail" AutomationProperties.Name="选中设备名称"/>
+                                <TextBlock Classes="mono" Text="{Binding SelectedDevice.DriveLetters}" VerticalAlignment="Center" Opacity="0.8"/>
+                                <TextBlock Text="{Binding SelectedDevice.SizeText}" VerticalAlignment="Center" Opacity="0.8"/>
+                                <Border Classes="stateBadge" Tag="{Binding SelectedDevice.StateTag}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectedDevice.StatusText}" FontSize="11"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding SelectedDevice.VolumesText}" Opacity="0.7" FontSize="12"
+                                       TextWrapping="Wrap" MaxHeight="52" TextTrimming="CharacterEllipsis"/>
+                            <Expander Header="详细信息（磁盘 / 弹出目标 / 设备树）" FontSize="12" Opacity="0.85">
+                                <SelectableTextBlock Classes="mono" Text="{Binding SelectedDevice.DetailText}" FontSize="11.5"
+                                                     TextWrapping="Wrap" Margin="4,4,0,0" MaxHeight="150"
+                                                     AutomationProperties.AutomationId="tb-detailchain" AutomationProperties.Name="设备详细信息"/>
+                            </Expander>
+                        </StackPanel>
+                        <TextBlock Grid.Row="0" Classes="emptyHint" Text="左边选一个设备：这里显示它的盘符、是否可弹出，以及谁在占用它。"
+                                   IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNull}}"/>
+
+                        <!-- 占用摘要 + 进度 -->
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                              IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{Binding OccupantsHeaderText}" Margin="0"
+                                       AutomationProperties.AutomationId="tb-occupants" AutomationProperties.Name="占用进程标题"/>
+                            <ProgressBar Grid.Column="1" IsIndeterminate="True" Width="160" IsVisible="{Binding IsScanning}"
+                                         VerticalAlignment="Center" MinHeight="4" MaxHeight="4"/>
+                        </Grid>
+                        <TextBlock Grid.Row="2" Text="{Binding OccupantSummary}" Opacity="0.75" FontSize="12" TextWrapping="Wrap"
+                                   IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   AutomationProperties.AutomationId="tb-occupsummary" AutomationProperties.Name="占用摘要"/>
+
+                        <!-- 占用进程 -->
+                        <Grid Grid.Row="3" RowDefinitions="Auto,*"
+                              IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,56,150,150" ColumnSpacing="10">
+                                <TextBlock Grid.Column="0" Classes="colHead" Text="进程（打开的文件 / 目录）"/>
+                                <TextBlock Grid.Column="1" Classes="colHead" Text="PID"/>
+                                <TextBlock Grid.Column="2" Classes="colHead" Text="句柄"/>
+                                <TextBlock Grid.Column="3" Classes="colHead" Text="厂商"/>
+                            </Grid>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding Occupants}" SelectedItem="{Binding SelectedOccupant}"
+                                     MinHeight="70"
+                                     AutomationProperties.AutomationId="list-lockers" AutomationProperties.Name="占用进程列表">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="AutomationProperties.AutomationId" Value="item-occupant"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="*,56,150,150" ColumnSpacing="10" Margin="2,3">
+                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Border Classes="kindBadge" Tag="{Binding KindTag}">
+                                                        <TextBlock Text="{Binding Kind}" FontSize="10.5"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="300"
+                                                               AutomationProperties.AutomationId="tb-procname" AutomationProperties.Name="{Binding DisplayName}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding PathsPreview}" FontSize="11.5" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding PathText}"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Pid}" VerticalAlignment="Center" FontSize="12"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding HandlesSummary}" VerticalAlignment="Center" FontSize="11.5" Opacity="0.85"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Company}" VerticalAlignment="Center" FontSize="11.5" Opacity="0.65"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+
+                        <!-- 选中进程的句柄 -->
+                        <TextBlock Grid.Row="4" Classes="colHead" Text="{Binding HandlesHeaderText}" Margin="0,4,0,0"
+                                   IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   AutomationProperties.AutomationId="tb-handles" AutomationProperties.Name="句柄列表标题"/>
+                        <Grid Grid.Row="5" RowDefinitions="Auto,*"
+                              IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid Grid.Row="0" ColumnDefinitions="90,70,90,*" ColumnSpacing="10">
+                                <TextBlock Grid.Column="0" Classes="colHead" Text="类型"/>
+                                <TextBlock Grid.Column="1" Classes="colHead" Text="句柄"/>
+                                <TextBlock Grid.Column="2" Classes="colHead" Text="访问掩码"/>
+                                <TextBlock Grid.Column="3" Classes="colHead" Text="路径"/>
+                            </Grid>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding Handles}" MinHeight="50"
+                                     AutomationProperties.AutomationId="list-handles" AutomationProperties.Name="句柄列表">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="AutomationProperties.AutomationId" Value="item-handle"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="90,70,90,*" ColumnSpacing="10" Margin="2,2">
+                                            <TextBlock Grid.Column="0" Text="{Binding Kind}" FontSize="11.5" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding HandleText}" FontSize="11.5" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Classes="mono" Text="{Binding AccessText}" FontSize="11.5" VerticalAlignment="Center" Opacity="0.7"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding DisplayName}" Classes="mono" FontSize="11.5" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.AutomationId="tb-handlepath" AutomationProperties.Name="{Binding DisplayName}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+
+                        <!-- 操作条 -->
+                        <StackPanel Grid.Row="6" Spacing="8" Margin="0,6,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="🪟 优雅关闭" Padding="12,5" Command="{Binding GracefulCloseCommand}"
+                                        IsVisible="{Binding !SelectedOccupant.IsExplorer}"
+                                        ToolTip.Tip="给程序的主窗口发关闭消息，让它自己保存并退出（最多等 5 秒）。"
+                                        AutomationProperties.AutomationId="btn-graceful" AutomationProperties.Name="优雅关闭"/>
+                                <Button Content="⛔ 结束进程…" Padding="12,5" Command="{Binding KillCommand}"
+                                        ToolTip.Tip="直接结束选中的进程。点了之后还要再点一次「确认继续」才会执行。"
+                                        AutomationProperties.AutomationId="btn-kill" AutomationProperties.Name="结束进程"/>
+                                <Button Content="🔥 强制关闭句柄…" Padding="12,5" Command="{Binding ForceCloseCommand}"
+                                        ToolTip.Tip="关掉选中进程里指向这个设备的句柄（Unlocker 的做法）。对方程序可能因此出错；点了之后还要再点一次「确认继续」。"
+                                        AutomationProperties.AutomationId="btn-force" AutomationProperties.Name="强制关闭句柄"/>
+                                <Button Content="↻ 重启资源管理器" Padding="12,5" Command="{Binding RestartExplorerCommand}"
+                                        ToolTip.Tip="资源管理器打开的目录句柄是「设备正在使用中」最常见的来源。会关闭所有文件夹窗口，任务栏闪一下。"
+                                        AutomationProperties.AutomationId="btn-restartexplorer" AutomationProperties.Name="重启资源管理器"/>
+                            </StackPanel>
+                            <!-- 两段式确认 -->
+                            <Border IsVisible="{Binding HasPending}" Background="#26B25E00" CornerRadius="6" Padding="10,6"
+                                    AutomationProperties.AutomationId="panel-confirm" AutomationProperties.Name="确认操作">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="tb-pending" AutomationProperties.Name="待确认操作">
+                                        <Run Text="⚠ "/><Run Text="{Binding PendingText}"/>
+                                    </TextBlock>
+                                    <Button Grid.Column="1" Content="取消" Padding="12,4" Command="{Binding CancelPendingCommand}"
+                                            AutomationProperties.AutomationId="btn-cancel" AutomationProperties.Name="取消"/>
+                                    <Button Grid.Column="2" Content="确认继续" Classes="accent" Padding="14,4" Command="{Binding ConfirmCommand}"
+                                            AutomationProperties.AutomationId="btn-confirm" AutomationProperties.Name="确认继续"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <!-- 操作中遮罩 -->
+        <Border Classes="busyOverlay" IsVisible="{Binding IsBusy}"
+                AutomationProperties.AutomationId="panel-busy" AutomationProperties.Name="操作进行中">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
+                <ProgressBar IsIndeterminate="True" Width="240"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="13"/>
+            </StackPanel>
+        </Border>
+    </Panel>
+</UserControl>

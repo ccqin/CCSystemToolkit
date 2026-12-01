@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using FileTransferTool.Ui;
+using TelnetMcpTool.Ui;
+using EjectHelper.Ui;
 using GitMirror.Ui;
 using MenuClean.Ui;
 using NetRouteList.Ui;
@@ -41,6 +43,8 @@ public partial class App : Application
                 new NetTrafficToolModule { Host = main },
                 new SerialMcpToolModule { Host = main },
                 new FileTransferToolModule { Host = main },
+                new TelnetMcpToolModule { Host = main },
+                new EjectHelperToolModule { Host = main },
                 new GitMirrorToolModule { Host = main },
                 new LogsToolModule(main) { Host = main },
                 // 未来工具在此追加……

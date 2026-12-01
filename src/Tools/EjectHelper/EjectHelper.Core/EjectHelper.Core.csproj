@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 枚举走 SetupAPI + IOCTL，查占用走 NT 句柄表：不再用 WMI（System.Management） -->
+    <ProjectReference Include="..\..\..\Toolkit.Shell\Toolkit.Shell.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SerialMcpTool.Core;
 using Toolkit.Shell;
-using Toolkit.Shell.Mcp;
 using Toolkit.Shell.Storage;
 
 namespace SerialMcpTool.Ui.ViewModels;
@@ -113,7 +112,6 @@ public partial class SerialMcpViewModel : ObservableObject
         RefreshStatus();
         _rt.Traffic += OnTraffic;
         _rt.StateChanged += OnStateChanged;
-        McpGatewayRuntime.Instance.StateChanged += OnStateChanged;
     }
 
     /// <summary>把上次用的串口参数填回来（串口现在不在线就先不选）。调用方保证此刻不会写回设置表。</summary>
@@ -196,7 +194,6 @@ public partial class SerialMcpViewModel : ObservableObject
         SaveParams();
         _rt.Traffic -= OnTraffic;
         _rt.StateChanged -= OnStateChanged;
-        McpGatewayRuntime.Instance.StateChanged -= OnStateChanged;
     }
 
     // ===== 串口设置 =====
@@ -233,15 +230,6 @@ public partial class SerialMcpViewModel : ObservableObject
 
     [ObservableProperty] private bool _portOpen;
     [ObservableProperty] private string _portStatusText = "串口未打开";
-
-    // ===== MCP 服务状态 =====
-
-    [ObservableProperty] private bool _mcpRunning;
-    [ObservableProperty] private string _mcpStatusText = "未启动";
-    [ObservableProperty] private string _mcpUrl = "";
-
-    /// <summary>状态样式标记（mcpState 选择器按 Tag 着色）。</summary>
-    public string McpStateTag => McpRunning ? "Running" : "Stopped";
 
     // ===== 收发监控 =====
 
@@ -344,49 +332,7 @@ public partial class SerialMcpViewModel : ObservableObject
         RefreshStatus();
     }
 
-    [RelayCommand]
-    private void StartMcp()
-    {
-        try
-        {
-            McpGatewayRuntime.Instance.Start();   // 聚合网关：单端口暴露全部已启用能力
-            _rt.SetEnabled(true);
-            _host.Log(SerialMcpToolModule.ToolTitle, $"✔ MCP 网关已启动：{McpGatewayRuntime.Instance.EndpointUrl}（串口工具已启用）");
-        }
-        catch (Exception ex)
-        {
-            _host.Log(SerialMcpToolModule.ToolTitle, "✘ " + ex.Message);
-            _rt.Serial.RaiseError(ex.Message);
-        }
-        RefreshStatus();
-    }
-
-    [RelayCommand]
-    private void StopMcp()
-    {
-        _rt.SetEnabled(false);
-        _host.Log(SerialMcpToolModule.ToolTitle, "串口 MCP 工具已停用（网关与其他工具不受影响，整体启停在顶栏「MCP 服务」）");
-        RefreshStatus();
-    }
-
-    [RelayCommand]
-    private void OpenMcpSettings() => _host.ShowMcpSettings();
-
-    [RelayCommand]
-    private async Task CopyMcpUrl()
-    {
-        if (!McpGatewayRuntime.Instance.IsRunning)
-        {
-            _host.Log(SerialMcpToolModule.ToolTitle, "△ MCP 网关未启动，先点击「启动服务」");
-            return;
-        }
-        if (Owner is not { } owner) return;
-        if (TopLevel.GetTopLevel(owner)?.Clipboard is { } clip)
-        {
-            await clip.SetTextAsync(McpGatewayRuntime.Instance.EndpointUrl);
-            _host.Log(SerialMcpToolModule.ToolTitle, "已复制网关地址（不含令牌；含令牌的接入 URL 在顶栏「MCP 服务」中复制）");
-        }
-    }
+    // MCP 服务的启停与能力开关在主页「MCP 服务」页签的状态条上（McpStatusBarViewModel），本页不再提供入口
 
     [RelayCommand]
     private void ClearLog()
@@ -503,11 +449,6 @@ public partial class SerialMcpViewModel : ObservableObject
         PortStatusText = serial.IsOpen
             ? $"已打开 {serial.PortName} @ {serial.BaudRate}（{serial.SettingsText}）"
             : "串口未打开";
-        var gateway = McpGatewayRuntime.Instance;
-        McpRunning = gateway.IsRunning && _rt.Enabled;
-        McpStatusText = !gateway.IsRunning ? "未启动" : _rt.Enabled ? "运行中" : "已停用";
-        McpUrl = gateway.IsRunning ? gateway.EndpointUrl : "";
-        OnPropertyChanged(nameof(McpStateTag));
         StatsText = $"↑ 已发送 {serial.TotalSent} 字节  ↓ 已接收 {serial.TotalReceived} 字节 · {Items.Count} 条";
     }
 }

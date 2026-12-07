@@ -44,92 +44,59 @@
         <Style Selector="TextBlock.msgText[Tag=Error]">
             <Setter Property="Foreground" Value="#D13438"/>
         </Style>
-        <!-- MCP 服务状态着色 -->
-        <Style Selector="TextBlock.mcpState[Tag=Running]">
-            <Setter Property="Foreground" Value="#107C10"/>
-        </Style>
-        <Style Selector="TextBlock.mcpState[Tag=Stopped]">
-            <Setter Property="Foreground" Value="#8A8A8A"/>
-        </Style>
     </UserControl.Styles>
 
     <DockPanel Margin="20,12">
 
-        <!-- 顶部：串口设置 + MCP 服务状态 -->
+        <!-- 顶部：串口设置（MCP 服务状态与启停在主页「MCP 服务」页签的状态条上，这里不再重复） -->
         <Border DockPanel.Dock="Top" Classes="card" Padding="12,8" Margin="0,0,0,8">
-            <StackPanel Spacing="6">
-                <!-- 串口设置行 -->
-                <Grid ColumnDefinitions="Auto,110,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
-                      ColumnSpacing="8">
-                    <TextBlock Grid.Column="0" Text="🔌 串口配置" FontSize="16" FontWeight="SemiBold"
-                               VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding PortNames}" SelectedItem="{Binding SelectedPort}"
-                              HorizontalAlignment="Stretch"
-                              AutomationProperties.AutomationId="combo-serport" AutomationProperties.Name="串口选择">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}" AutomationProperties.Name="{Binding}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Button Grid.Column="2" Content="↻ 刷新" Padding="8,4"
-                            Command="{Binding RefreshPortsCommand}"
-                            AutomationProperties.AutomationId="btn-refreshports" AutomationProperties.Name="刷新串口列表"/>
-                    <TextBlock Grid.Column="3" Text="波特率" VerticalAlignment="Center" Opacity="0.65"/>
-                    <AutoCompleteBox Grid.Column="4" ItemsSource="{x:Static vm:SerialMcpViewModel.BaudRates}"
-                              Text="{Binding BaudRateText}" MinimumPrefixLength="0" MinWidth="92"
-                              Watermark="115200"
-                              ToolTip.Tip="从列表选择或手动输入任意波特率（回车确认）。"
-                              AutomationProperties.AutomationId="combo-baud" AutomationProperties.Name="波特率"/>
-                    <TextBlock Grid.Column="5" Text="数据位" VerticalAlignment="Center" Opacity="0.65"/>
-                    <ComboBox Grid.Column="6" ItemsSource="{x:Static vm:SerialMcpViewModel.DataBits}"
-                              SelectedIndex="{Binding DataBitsIndex}" Width="64"
-                              AutomationProperties.AutomationId="combo-databits" AutomationProperties.Name="数据位"/>
-                    <TextBlock Grid.Column="7" Text="校验" VerticalAlignment="Center" Opacity="0.65"/>
-                    <ComboBox Grid.Column="8" ItemsSource="{x:Static vm:SerialMcpViewModel.Parities}"
-                              SelectedIndex="{Binding ParityIndex}" Width="92"
-                              AutomationProperties.AutomationId="combo-parity" AutomationProperties.Name="校验位"/>
-                    <TextBlock Grid.Column="9" Text="停止位" VerticalAlignment="Center" Opacity="0.65"/>
-                    <ComboBox Grid.Column="10" ItemsSource="{x:Static vm:SerialMcpViewModel.StopBits}"
-                              SelectedIndex="{Binding StopBitsIndex}" Width="66"
-                              AutomationProperties.AutomationId="combo-stopbits" AutomationProperties.Name="停止位"/>                    
-                    <TextBlock Grid.Column="13" Text="{Binding PortStatusText}" VerticalAlignment="Center"
-                               Opacity="0.7" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.AutomationId="tb-portstatus" AutomationProperties.Name="串口状态"/>
-                    <Button Grid.Column="14" Content="⏏ 打开串口" Classes="accent" Padding="10,4" MinWidth="84"
-                            Command="{Binding OpenPortCommand}" IsVisible="{Binding !PortOpen}"
-                            AutomationProperties.AutomationId="btn-openport" AutomationProperties.Name="打开串口"/>
-                    <Button Grid.Column="14" Content="⏹ 关闭串口" Padding="10,4" MinWidth="84"
-                            Command="{Binding ClosePortCommand}" IsVisible="{Binding PortOpen}"
-                            AutomationProperties.AutomationId="btn-closeport" AutomationProperties.Name="关闭串口"/>
-                    <Button Grid.Column="15" Content="手动发送" Classes="accent" Padding="10,4"
-                            Command="{Binding ManualSendCommand}"
-                            AutomationProperties.AutomationId="btn-manualsend" AutomationProperties.Name="手动发送"/>
-                </Grid>
-
-                <!-- MCP 服务状态行 -->
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-                    <TextBlock Grid.Column="0" Text="MCP 服务" VerticalAlignment="Center" Opacity="0.65"/>
-                    <TextBlock Grid.Column="1" Classes="mcpState" Tag="{Binding McpStateTag}"
-                               Text="{Binding McpStatusText}" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.AutomationId="tb-mcpstate" AutomationProperties.Name="MCP服务状态"/>
-                    <TextBlock Grid.Column="2" Classes="mono" Text="{Binding McpUrl}" Opacity="0.75"
-                               VerticalAlignment="Center" IsVisible="{Binding McpRunning}"/>
-                    <Button Grid.Column="4" Content="▶ 启动服务" Classes="accent" Padding="10,4"
-                            Command="{Binding StartMcpCommand}" IsVisible="{Binding !McpRunning}"
-                            AutomationProperties.AutomationId="btn-mcpstart" AutomationProperties.Name="启动MCP服务"/>
-                    <Button Grid.Column="5" Content="■ 停用工具" Padding="10,4"
-                            Command="{Binding StopMcpCommand}" IsVisible="{Binding McpRunning}"
-                            AutomationProperties.AutomationId="btn-mcpstop" AutomationProperties.Name="停止MCP服务"/>
-                    <Button Grid.Column="6" Content="复制地址" Padding="10,4"
-                            Command="{Binding CopyMcpUrlCommand}" IsVisible="{Binding McpRunning}"
-                            AutomationProperties.AutomationId="btn-copyurl" AutomationProperties.Name="复制服务地址"/>
-                    <Button Grid.Column="7" Content="⚙ 设置…" Padding="10,4"
-                            Command="{Binding OpenMcpSettingsCommand}"
-                            ToolTip.Tip="打开「MCP 服务」设置：服务启停/端口、AI 客户端接入授权（令牌）管理。"
-                            AutomationProperties.AutomationId="btn-mcpsettings" AutomationProperties.Name="MCP服务设置"/>
-                </Grid>
-            </StackPanel>
+            <Grid ColumnDefinitions="Auto,110,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
+                  ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="🔌 串口配置" FontSize="16" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding PortNames}" SelectedItem="{Binding SelectedPort}"
+                          HorizontalAlignment="Stretch"
+                          AutomationProperties.AutomationId="combo-serport" AutomationProperties.Name="串口选择">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" AutomationProperties.Name="{Binding}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="2" Content="↻ 刷新" Padding="8,4"
+                        Command="{Binding RefreshPortsCommand}"
+                        AutomationProperties.AutomationId="btn-refreshports" AutomationProperties.Name="刷新串口列表"/>
+                <TextBlock Grid.Column="3" Text="波特率" VerticalAlignment="Center" Opacity="0.65"/>
+                <AutoCompleteBox Grid.Column="4" ItemsSource="{x:Static vm:SerialMcpViewModel.BaudRates}"
+                          Text="{Binding BaudRateText}" MinimumPrefixLength="0" MinWidth="92"
+                          Watermark="115200"
+                          ToolTip.Tip="从列表选择或手动输入任意波特率（回车确认）。"
+                          AutomationProperties.AutomationId="combo-baud" AutomationProperties.Name="波特率"/>
+                <TextBlock Grid.Column="5" Text="数据位" VerticalAlignment="Center" Opacity="0.65"/>
+                <ComboBox Grid.Column="6" ItemsSource="{x:Static vm:SerialMcpViewModel.DataBits}"
+                          SelectedIndex="{Binding DataBitsIndex}" Width="64"
+                          AutomationProperties.AutomationId="combo-databits" AutomationProperties.Name="数据位"/>
+                <TextBlock Grid.Column="7" Text="校验" VerticalAlignment="Center" Opacity="0.65"/>
+                <ComboBox Grid.Column="8" ItemsSource="{x:Static vm:SerialMcpViewModel.Parities}"
+                          SelectedIndex="{Binding ParityIndex}" Width="92"
+                          AutomationProperties.AutomationId="combo-parity" AutomationProperties.Name="校验位"/>
+                <TextBlock Grid.Column="9" Text="停止位" VerticalAlignment="Center" Opacity="0.65"/>
+                <ComboBox Grid.Column="10" ItemsSource="{x:Static vm:SerialMcpViewModel.StopBits}"
+                          SelectedIndex="{Binding StopBitsIndex}" Width="66"
+                          AutomationProperties.AutomationId="combo-stopbits" AutomationProperties.Name="停止位"/>
+                <TextBlock Grid.Column="13" Text="{Binding PortStatusText}" VerticalAlignment="Center"
+                           Opacity="0.7" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.AutomationId="tb-portstatus" AutomationProperties.Name="串口状态"/>
+                <Button Grid.Column="14" Content="⏏ 打开串口" Classes="accent" Padding="10,4" MinWidth="84"
+                        Command="{Binding OpenPortCommand}" IsVisible="{Binding !PortOpen}"
+                        AutomationProperties.AutomationId="btn-openport" AutomationProperties.Name="打开串口"/>
+                <Button Grid.Column="14" Content="⏹ 关闭串口" Padding="10,4" MinWidth="84"
+                        Command="{Binding ClosePortCommand}" IsVisible="{Binding PortOpen}"
+                        AutomationProperties.AutomationId="btn-closeport" AutomationProperties.Name="关闭串口"/>
+                <Button Grid.Column="15" Content="手动发送" Classes="accent" Padding="10,4"
+                        Command="{Binding ManualSendCommand}"
+                        AutomationProperties.AutomationId="btn-manualsend" AutomationProperties.Name="手动发送"/>
+            </Grid>
         </Border>
 
         <!-- 底部：手动发送输入 -->

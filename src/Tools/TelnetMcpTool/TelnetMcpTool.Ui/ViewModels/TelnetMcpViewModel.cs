@@ -108,7 +108,6 @@ public partial class TelnetMcpViewModel : ObservableObject
         RefreshStatus();
         _rt.Traffic += OnTraffic;
         _rt.StateChanged += OnStateChanged;
-        Toolkit.Shell.Mcp.McpGatewayRuntime.Instance.StateChanged += OnStateChanged;
         _rt.Client.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -119,7 +118,6 @@ public partial class TelnetMcpViewModel : ObservableObject
         _detached = true;
         _rt.Traffic -= OnTraffic;
         _rt.StateChanged -= OnStateChanged;
-        Toolkit.Shell.Mcp.McpGatewayRuntime.Instance.StateChanged -= OnStateChanged;
         _rt.Client.ConnectionChanged -= OnConnectionChanged;
     }
 
@@ -361,41 +359,7 @@ public partial class TelnetMcpViewModel : ObservableObject
         }
     }
 
-    // ===== MCP 服务状态（聚合网关） =====
-
-    [ObservableProperty] private bool _mcpRunning;
-    [ObservableProperty] private string _mcpStatusText = "未启动";
-    [ObservableProperty] private string _mcpUrl = "";
-    public string McpStateTag => McpRunning ? "Running" : "Stopped";
-
-    [RelayCommand]
-    private void StartMcp()
-    {
-        try
-        {
-            Toolkit.Shell.Mcp.McpGatewayRuntime.Instance.Start();
-            _rt.SetEnabled(true);
-            _host.Log(TelnetMcpToolModule.ToolTitle,
-                $"✔ MCP 网关已启动：{Toolkit.Shell.Mcp.McpGatewayRuntime.Instance.EndpointUrl}（telnet 工具已启用）");
-        }
-        catch (Exception ex)
-        {
-            _host.Log(TelnetMcpToolModule.ToolTitle, "✘ " + ex.Message);
-            _rt.RaiseError(ex.Message);
-        }
-        RefreshStatus();
-    }
-
-    [RelayCommand]
-    private void StopMcp()
-    {
-        _rt.SetEnabled(false);
-        _host.Log(TelnetMcpToolModule.ToolTitle, "telnet 工具已停用（网关与其他工具不受影响，整体启停在顶栏「MCP 服务」）");
-        RefreshStatus();
-    }
-
-    [RelayCommand]
-    private void OpenMcpSettings() => _host.ShowMcpSettings();
+    // MCP 服务的启停与能力开关在主页「MCP 服务」页签的状态条上（McpStatusBarViewModel），本页不再提供入口
 
     // ===== 事件与状态 =====
 
@@ -427,11 +391,6 @@ public partial class TelnetMcpViewModel : ObservableObject
 
     private void RefreshStatus()
     {
-        var gateway = Toolkit.Shell.Mcp.McpGatewayRuntime.Instance;
-        McpRunning = gateway.IsRunning && _rt.Enabled;
-        McpStatusText = !gateway.IsRunning ? "未启动" : _rt.Enabled ? "运行中" : "已停用";
-        McpUrl = gateway.IsRunning ? gateway.EndpointUrl : "";
-        OnPropertyChanged(nameof(McpStateTag));
         ConnStatusText = _rt.Client.IsConnected ? $"已连接 {_rt.Client.Host}:{_rt.Client.Port}" : "未连接";
         Connected = _rt.Client.IsConnected;
         StatsText = $"共 {Items.Count} 条 · 接收 {Items.Count(i => i.Model.Direction == TelnetDirection.FromHost)} 行";

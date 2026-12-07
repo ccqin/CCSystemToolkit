@@ -23,6 +23,9 @@ public abstract class ToolModule
     /// <summary>卡片上的一句话功能描述。</summary>
     public abstract string Description { get; }
 
+    /// <summary>主页上归到哪个页签（默认「系统管理」；给 AI 提供 MCP 能力的工具返回 Mcp）。</summary>
+    public virtual ToolGroup Group => ToolGroup.System;
+
     /// <summary>
     /// 创建工具根视图。每次从主页进入工具时调用，
     /// 返回的实例由宿主放入主窗口内容区（DataContext 由模块自行配对）。

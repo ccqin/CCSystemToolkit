@@ -15,6 +15,7 @@ public sealed class GitMirrorToolModule : ToolModule
     public override string Id => "gitmirror";
     public override string Title => ToolTitle;
     public override string Glyph => "🔄";
+    public override ToolGroup Group => ToolGroup.Dev;
 
     public override string Description =>
         "刷新 GitLab 从 GitHub 导入的项目：检索项目并自动识别导入源，点「刷新」把 GitHub 最新分支与标签同步到 GitLab（本机中转 / 原生镜像）。";

@@ -18,6 +18,7 @@ public sealed class TelnetMcpToolModule : ToolModule
     public override string Id => "telnetmcp";
     public override string Title => ToolTitle;
     public override string Glyph => "🖥️";
+    public override ToolGroup Group => ToolGroup.Mcp;
 
     public override string Description =>
         "连接 telnet 主机执行命令（TCP + IAC 协商过滤，支持 UTF-8/GBK 与自动登录），内置 telnet MCP 能力：AI 经 MCP 协议连接、发命令、等提示符，卡片实时监控交互内容。";

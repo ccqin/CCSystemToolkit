@@ -1,106 +1,148 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Toolkit.App.Controls"
+             xmlns:vm="using:Toolkit.App.ViewModels"
              x:Class="Toolkit.App.Views.HomeView">
 
-    <ScrollViewer>
-        <!-- 大标题已上移至自绘标题栏，主页只保留一行提示 -->
-        <StackPanel Margin="48,22,48,40" MaxWidth="1100" HorizontalAlignment="Center">
-            <TextBlock Text="集成常用 Windows 系统管理工具 · 点击卡片进入 · ⚙ 可自定义卡片背景"
-                       FontSize="12.5" Opacity="0.6"/>
+    <UserControl.Resources>
+        <!-- 工具卡片：所有页签共用这一张模板 -->
+        <DataTemplate x:Key="ToolCardTemplate" DataType="vm:ToolCardViewModel">
+            <!-- 背景直接绑定按钮本体（默认绿色，始终非空 → 点击命中可靠） -->
+            <Button Classes="toolcard" Command="{Binding OpenCommand}"
+                    Classes.disabled="{Binding !Enabled}"
+                    Classes.customBg="{Binding HasCustomBackground}"
+                    Background="{Binding CardBackground}"
+                    AutomationProperties.AutomationId="{Binding Key, StringFormat='card-{0}'}"
+                    AutomationProperties.Name="{Binding Title}"
+                    Width="322" MinHeight="176" Margin="0,0,16,16" Padding="0"
+                    HorizontalContentAlignment="Stretch"
+                    ToolTip.Tip="{Binding Description}">
+                <Panel>
+                    <!-- 全卡片命中兜底层：Fluent 模板的背景层不参与命中测试，
+                         透明背景确保悬停高亮/点击在整个卡片区域生效（而非只有文字上） -->
+                    <Border Background="Transparent"/>
 
-            <ItemsControl ItemsSource="{Binding Cards}" Margin="0,18,0,0">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <!-- 背景直接绑定按钮本体（默认绿色，始终非空 → 点击命中可靠） -->
-                        <Button Classes="toolcard" Command="{Binding OpenCommand}"
-                                Classes.disabled="{Binding !Enabled}"
-                                Classes.customBg="{Binding HasCustomBackground}"
-                                Background="{Binding CardBackground}"
-                                AutomationProperties.AutomationId="{Binding Key, StringFormat='card-{0}'}"
-                                AutomationProperties.Name="{Binding Title}"
-                                Width="322" MinHeight="176" Margin="0,0,16,16" Padding="0"
-                                HorizontalContentAlignment="Stretch"
-                                ToolTip.Tip="{Binding Description}">
-                            <Panel>
-                                <!-- 全卡片命中兜底层：Fluent 模板的背景层不参与命中测试，
-                                     透明背景确保悬停高亮/点击在整个卡片区域生效（而非只有文字上） -->
-                                <Border Background="Transparent"/>
+                    <!-- 阴影装饰层：外扩 7px，不参与命中测试，随卡片一起动 -->
+                    <Border Classes="cardShadow" Margin="-7" IsHitTestVisible="False"/>
 
-                                <!-- 阴影装饰层：外扩 7px，不参与命中测试，随卡片一起动 -->
-                                <Border Classes="cardShadow" Margin="-7" IsHitTestVisible="False"/>
+                    <!-- 图片背景遮罩：压暗背景保证白字可读（纯色/默认模式不显示） -->
+                    <Border Background="#8C000000" CornerRadius="10" IsVisible="{Binding HasImageBackground}"/>
 
-                                <!-- 图片背景遮罩：压暗背景保证白字可读（纯色/默认模式不显示） -->
-                                <Border Background="#8C000000" CornerRadius="10" IsVisible="{Binding HasImageBackground}"/>
+                    <!-- 文字颜色由样式控制：默认主题前景色，customBg 时白色 -->
+                    <Grid RowDefinitions="Auto,*" Margin="20,16">
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12">
+                            <TextBlock Classes="cardText" Text="{Binding Glyph}" FontSize="30"/>
+                            <TextBlock Classes="cardText" Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <!-- 描述按宽度预算截断到约 3.5 行（全角/半角宽度分别计算）：
+                             第 4 行只填半行宽度，右下留白给"进入 →"（同排不重叠）；
+                             不足 3.5 行时自然显示；完整描述悬停卡片时由 ToolTip 展示 -->
+                        <Grid Grid.Row="1">
+                            <TextBlock Classes="cardText" Text="{Binding DisplayDescription}" TextWrapping="Wrap"
+                                       Margin="0,10,0,0" Opacity="0.85"/>
+                            <TextBlock Classes="cardText" Text="进入 →" Opacity="0.55" FontSize="12"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                       IsVisible="{Binding Enabled}"/>
+                        </Grid>
+                    </Grid>
 
-                                <!-- 文字颜色由样式控制：默认主题前景色，customBg 时白色 -->
-                                <Grid RowDefinitions="Auto,*" Margin="20,16">
-                                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12">
-                                        <TextBlock Classes="cardText" Text="{Binding Glyph}" FontSize="30"/>
-                                        <TextBlock Classes="cardText" Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"
-                                                   VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <!-- 描述按宽度预算截断到约 3.5 行（全角/半角宽度分别计算）：
-                                         第 4 行只填半行宽度，右下留白给"进入 →"（同排不重叠）；
-                                         不足 3.5 行时自然显示；完整描述悬停卡片时由 ToolTip 展示 -->
-                                    <Grid Grid.Row="1">
-                                        <TextBlock Classes="cardText" Text="{Binding DisplayDescription}" TextWrapping="Wrap"
-                                                   Margin="0,10,0,0" Opacity="0.85"/>
-                                        <TextBlock Classes="cardText" Text="进入 →" Opacity="0.55" FontSize="12"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                   IsVisible="{Binding Enabled}"/>
-                                    </Grid>
-                                </Grid>
+                    <!-- 右上角：卡片背景设置（自绘矢量齿轮，几何对称居中；18=偶数尺寸，光栅化无半像素偏移） -->
+                    <Button Classes="cardSettings"
+                            AutomationProperties.AutomationId="{Binding Key, StringFormat='cardsettings-{0}'}"
+                            AutomationProperties.Name="设置卡片背景"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"
+                            ToolTip.Tip="自定义卡片背景：预设颜色、自定义颜色或本地图片">
+                        <controls:GearIcon Width="18" Height="18"/>
+                        <Button.Flyout>
+                            <Flyout Placement="Bottom">
+                                <StackPanel Width="270" Spacing="10" Margin="2,6">
+                                    <TextBlock Text="卡片背景" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="预设颜色" FontSize="11.5" Opacity="0.6"/>
+                                    <WrapPanel>
+                                        <Button Classes="swatch" Background="#4FC3F7" AutomationProperties.AutomationId="swatch-4FC3F7" AutomationProperties.Name="色块·浅蓝" Command="{Binding SetColorCommand}" CommandParameter="#4FC3F7"/>
+                                        <Button Classes="swatch" Background="#26A69A" AutomationProperties.AutomationId="swatch-26A69A" AutomationProperties.Name="色块·青绿" Command="{Binding SetColorCommand}" CommandParameter="#26A69A"/>
+                                        <Button Classes="swatch" Background="#66BB6A" AutomationProperties.AutomationId="swatch-66BB6A" AutomationProperties.Name="色块·草绿" Command="{Binding SetColorCommand}" CommandParameter="#66BB6A"/>
+                                        <Button Classes="swatch" Background="#9CCC65" AutomationProperties.AutomationId="swatch-9CCC65" AutomationProperties.Name="色块·黄绿" Command="{Binding SetColorCommand}" CommandParameter="#9CCC65"/>
+                                        <Button Classes="swatch" Background="#FFA726" AutomationProperties.AutomationId="swatch-FFA726" AutomationProperties.Name="色块·橙黄" Command="{Binding SetColorCommand}" CommandParameter="#FFA726"/>
+                                        <Button Classes="swatch" Background="#FF7043" AutomationProperties.AutomationId="swatch-FF7043" AutomationProperties.Name="色块·珊瑚" Command="{Binding SetColorCommand}" CommandParameter="#FF7043"/>
+                                        <Button Classes="swatch" Background="#EF5350" AutomationProperties.AutomationId="swatch-EF5350" AutomationProperties.Name="色块·绯红" Command="{Binding SetColorCommand}" CommandParameter="#EF5350"/>
+                                        <Button Classes="swatch" Background="#EC407A" AutomationProperties.AutomationId="swatch-EC407A" AutomationProperties.Name="色块·玫粉" Command="{Binding SetColorCommand}" CommandParameter="#EC407A"/>
+                                        <Button Classes="swatch" Background="#AB47BC" AutomationProperties.AutomationId="swatch-AB47BC" AutomationProperties.Name="色块·紫" Command="{Binding SetColorCommand}" CommandParameter="#AB47BC"/>
+                                        <Button Classes="swatch" Background="#7E57C2" AutomationProperties.AutomationId="swatch-7E57C2" AutomationProperties.Name="色块·紫罗兰" Command="{Binding SetColorCommand}" CommandParameter="#7E57C2"/>
+                                        <Button Classes="swatch" Background="#5C6BC0" AutomationProperties.AutomationId="swatch-5C6BC0" AutomationProperties.Name="色块·靛蓝" Command="{Binding SetColorCommand}" CommandParameter="#5C6BC0"/>
+                                        <Button Classes="swatch" Background="#78909C" AutomationProperties.AutomationId="swatch-78909C" AutomationProperties.Name="色块·蓝灰" Command="{Binding SetColorCommand}" CommandParameter="#78909C"/>
+                                    </WrapPanel>
+                                    <Button Content="🎨 自定义颜色…" HorizontalAlignment="Stretch"
+                                            AutomationProperties.AutomationId="btn-custom-color"
+                                            HorizontalContentAlignment="Left" Command="{Binding CustomColorCommand}"/>
+                                    <Button Content="🖼 选择背景图片…" HorizontalAlignment="Stretch"
+                                            AutomationProperties.AutomationId="btn-pick-image"
+                                            HorizontalContentAlignment="Left" Command="{Binding PickImageCommand}"/>
+                                    <Button Content="↺ 恢复默认" HorizontalAlignment="Stretch"
+                                            AutomationProperties.AutomationId="btn-reset-appearance"
+                                            HorizontalContentAlignment="Left" Command="{Binding ResetAppearanceCommand}"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Panel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
 
-                                <!-- 右上角：卡片背景设置（自绘矢量齿轮，几何对称居中；18=偶数尺寸，光栅化无半像素偏移） -->
-                                <Button Classes="cardSettings"
-                                        AutomationProperties.AutomationId="{Binding Key, StringFormat='cardsettings-{0}'}"
-                                        AutomationProperties.Name="设置卡片背景"
-                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"
-                                        ToolTip.Tip="自定义卡片背景：预设颜色、自定义颜色或本地图片">
-                                    <controls:GearIcon Width="18" Height="18"/>
-                                    <Button.Flyout>
-                                        <Flyout Placement="Bottom">
-                                            <StackPanel Width="270" Spacing="10" Margin="2,6">
-                                                <TextBlock Text="卡片背景" FontSize="14" FontWeight="SemiBold"/>
-                                                <TextBlock Text="预设颜色" FontSize="11.5" Opacity="0.6"/>
-                                                <WrapPanel>
-                                                    <Button Classes="swatch" Background="#4FC3F7" AutomationProperties.AutomationId="swatch-4FC3F7" AutomationProperties.Name="色块·浅蓝" Command="{Binding SetColorCommand}" CommandParameter="#4FC3F7"/>
-                                                    <Button Classes="swatch" Background="#26A69A" AutomationProperties.AutomationId="swatch-26A69A" AutomationProperties.Name="色块·青绿" Command="{Binding SetColorCommand}" CommandParameter="#26A69A"/>
-                                                    <Button Classes="swatch" Background="#66BB6A" AutomationProperties.AutomationId="swatch-66BB6A" AutomationProperties.Name="色块·草绿" Command="{Binding SetColorCommand}" CommandParameter="#66BB6A"/>
-                                                    <Button Classes="swatch" Background="#9CCC65" AutomationProperties.AutomationId="swatch-9CCC65" AutomationProperties.Name="色块·黄绿" Command="{Binding SetColorCommand}" CommandParameter="#9CCC65"/>
-                                                    <Button Classes="swatch" Background="#FFA726" AutomationProperties.AutomationId="swatch-FFA726" AutomationProperties.Name="色块·橙黄" Command="{Binding SetColorCommand}" CommandParameter="#FFA726"/>
-                                                    <Button Classes="swatch" Background="#FF7043" AutomationProperties.AutomationId="swatch-FF7043" AutomationProperties.Name="色块·珊瑚" Command="{Binding SetColorCommand}" CommandParameter="#FF7043"/>
-                                                    <Button Classes="swatch" Background="#EF5350" AutomationProperties.AutomationId="swatch-EF5350" AutomationProperties.Name="色块·绯红" Command="{Binding SetColorCommand}" CommandParameter="#EF5350"/>
-                                                    <Button Classes="swatch" Background="#EC407A" AutomationProperties.AutomationId="swatch-EC407A" AutomationProperties.Name="色块·玫粉" Command="{Binding SetColorCommand}" CommandParameter="#EC407A"/>
-                                                    <Button Classes="swatch" Background="#AB47BC" AutomationProperties.AutomationId="swatch-AB47BC" AutomationProperties.Name="色块·紫" Command="{Binding SetColorCommand}" CommandParameter="#AB47BC"/>
-                                                    <Button Classes="swatch" Background="#7E57C2" AutomationProperties.AutomationId="swatch-7E57C2" AutomationProperties.Name="色块·紫罗兰" Command="{Binding SetColorCommand}" CommandParameter="#7E57C2"/>
-                                                    <Button Classes="swatch" Background="#5C6BC0" AutomationProperties.AutomationId="swatch-5C6BC0" AutomationProperties.Name="色块·靛蓝" Command="{Binding SetColorCommand}" CommandParameter="#5C6BC0"/>
-                                                    <Button Classes="swatch" Background="#78909C" AutomationProperties.AutomationId="swatch-78909C" AutomationProperties.Name="色块·蓝灰" Command="{Binding SetColorCommand}" CommandParameter="#78909C"/>
-                                                </WrapPanel>
-                                                <Button Content="🎨 自定义颜色…" HorizontalAlignment="Stretch"
-                                                        AutomationProperties.AutomationId="btn-custom-color"
-                                                        HorizontalContentAlignment="Left" Command="{Binding CustomColorCommand}"/>
-                                                <Button Content="🖼 选择背景图片…" HorizontalAlignment="Stretch"
-                                                        AutomationProperties.AutomationId="btn-pick-image"
-                                                        HorizontalContentAlignment="Left" Command="{Binding PickImageCommand}"/>
-                                                <Button Content="↺ 恢复默认" HorizontalAlignment="Stretch"
-                                                        AutomationProperties.AutomationId="btn-reset-appearance"
-                                                        HorizontalContentAlignment="Left" Command="{Binding ResetAppearanceCommand}"/>
-                                            </StackPanel>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
-                            </Panel>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-    </ScrollViewer>
+    <UserControl.Styles>
+        <!-- 页签项由 ItemsSource 生成，给它补 AutomationId / Name（uia 按 tab-home-xxx 定位、select 模式切换）。
+             Setter 里的绑定建在 TabItem 上，数据上下文就是页签 VM。
+             选择器不能带 /template/：页签项是 TabControl 的逻辑子级（容器），不在模板范围里，
+             带 /template/ 的写法一条都匹配不上（无界面实测 A/B 命中、C/D/E 落空）。
+             也不用 ItemContainerTheme + BasedOn="{StaticResource FluentTabItem}"：Avalonia 12.1.4 里
+             按名字取不到主题里的 ControlTheme（FluentButton / FluentTabItem 都取不到，编译能过，运行时抛
+             Static resource 'FluentTabItem' not found） -->
+        <!-- 页签头条：左右各留 48、最宽 1100、在留出的区域里居中——和下面卡片墙的约束完全一样，所以左缘对齐。
+             模板里 ItemsPresenter 的 Margin 是 TemplateBinding Padding，样式值优先于模板值，这里覆盖掉 -->
+        <Style Selector="TabControl.tabsHome /template/ ItemsPresenter#PART_ItemsPresenter">
+            <Setter Property="Margin" Value="48,14,48,0"/>
+            <Setter Property="MaxWidth" Value="1100"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="TabControl.tabsHome TabItem">
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding TabId}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- 主页按分组分页签（ToolGroup 一个页签）。
+         页签控件横向铺满窗口——滚动条才贴在窗口右缘；卡片墙和页签头的宽度约束放在各自的里面
+         （见上面两条样式和下面 StackPanel 的 MaxWidth），两者左缘始终对齐 -->
+    <TabControl Classes="tabsHome" ItemsSource="{Binding HomeTabs}" SelectedItem="{Binding SelectedHomeTab}" Padding="0"
+                AutomationProperties.AutomationId="tabs-home" AutomationProperties.Name="主页页签">
+        <TabControl.ItemTemplate>
+            <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Glyph}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+            <DataTemplate DataType="vm:HomeTabViewModel">
+                <ScrollViewer>
+                    <!-- 外层占满视口宽（左右各留 48），内层才是「最宽 1100、居中」的卡片墙。
+                         不能把居中 + MaxWidth 直接写在 StackPanel 上：居中的面板会收缩成内容的实际宽度
+                         （三张卡 1014，一行只放得下两张时更窄），卡片就不再从 1100 区域的左缘开始，和页签头错开 -->
+                    <Grid Margin="48,22,48,40">
+                        <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource ToolCardTemplate}"
+                                      MaxWidth="1100" HorizontalAlignment="Stretch">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Grid>
+                </ScrollViewer>
+            </DataTemplate>
+        </TabControl.ContentTemplate>
+    </TabControl>
 </UserControl>

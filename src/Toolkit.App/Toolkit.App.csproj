@@ -8,12 +8,19 @@
     <LangVersion>latest</LangVersion>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe 文件图标。源文件在仓库 icons\，这里是同一份副本（同时作窗口 / 任务栏 / 托盘图标）；改图标后两处同步 -->
+    <ApplicationIcon>Assets\stack-icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <PropertyGroup Label="Avalonia">
     <AvaloniaXamlIlDebuggerLaunch>False</AvaloniaXamlIlDebuggerLaunch>
   </PropertyGroup>
+
+  <!-- 窗口 / 任务栏 / 托盘图标（XAML 里用 /Assets/stack-icon.ico 引用） -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />

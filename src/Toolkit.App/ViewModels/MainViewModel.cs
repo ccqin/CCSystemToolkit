@@ -185,7 +185,127 @@ public partial class MainViewModel : ObservableObject, IToolHost
     /// <summary>占位卡（"更多工具开发中"）外观配置的持久化键。</summary>
     public const string PlaceholderKey = "placeholder";
 
+    /// <summary>全部卡片（按注册顺序）。卡片背景设置按 Key 在这里找，和页签分组无关。</summary>
     public ObservableCollection<ToolCardViewModel> Cards { get; } = [];
+
+    /// <summary>主页的页签：一个 <see cref="ToolGroup"/> 一个，只放有卡片的分组，顺序按枚举。</summary>
+    public ObservableCollection<HomeTabViewModel> HomeTabs { get; } = [];
+
+    /// <summary>当前页签。主页视图实例一直复用，从工具返回时还停在离开前的页签。</summary>
+    [ObservableProperty]
+    private HomeTabViewModel? _selectedHomeTab;
+
+    /// <summary>
+    /// 标题栏上的 MCP 状态条：状态文字、能力开关、网关启停。跟主窗口一样长命，
+    /// 进没进工具页、停没停在 MCP 页签都照常刷新（各工具页里不再放状态行）。
+    /// </summary>
+    [ObservableProperty]
+    private McpStatusBarViewModel? _mcpStatus;
+
+    /// <summary>关闭按钮 ✕ 的行为记在设置表里的键：true = 最小化到托盘，false = 退出程序。</summary>
+    public const string CloseToTrayKey = "closeToTray";
+
+    /// <summary>
+    /// 点关闭按钮 ✕ 是藏到托盘还是退出程序（默认藏到托盘）。字段初始化时读的就是保存的值，
+    /// 之后只有用户拨开关才会写回——不存在「恢复之前先触发保存」的窗口（踩坑 27）。
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CloseButtonTip))]
+    private bool _closeToTray = SettingsStore.Get(CloseToTrayKey, true);
+
+    /// <summary>关闭按钮的提示与自动化名称，跟着设置走。</summary>
+    public string CloseButtonTip => CloseToTray ? "最小化到托盘" : "退出程序";
+
+    partial void OnCloseToTrayChanged(bool value) => SettingsStore.Set(CloseToTrayKey, value);
+
+    /// <summary>
+    /// 启动时的自动动作（自动启动 MCP 网关）的总开关。无界面测试台把它关掉——那里不该真的去监听端口。
+    /// </summary>
+    public static bool LaunchAutomationEnabled { get; set; } = true;
+
+    // ===== 程序设置里的其余几项。都是字段初始化时读保存的值，之后只有用户拨开关才写回（踩坑 27） =====
+
+    /// <summary>「启动程序时自动启动 MCP 网关」记在设置表里的键。默认开：程序常驻托盘，AI 客户端随时能连。</summary>
+    public const string McpAutoStartKey = "mcpAutoStart";
+
+    [ObservableProperty] private bool _mcpAutoStart = SettingsStore.Get(McpAutoStartKey, true);
+
+    partial void OnMcpAutoStartChanged(bool value)
+    {
+        SettingsStore.Set(McpAutoStartKey, value);
+        Log(SystemSource, value
+            ? "已开启：启动程序时自动启动 MCP 网关"
+            : "已关闭：启动程序时不再自动启动 MCP 网关");
+    }
+
+    /// <summary>「开机自动启动」的开关状态记在设置表里的键（以注册表里的启动项为准，这个只是上次的选择）。</summary>
+    public const string AutoStartKey = "autoStart";
+
+    /// <summary>「启动后直接藏到托盘」记在设置表里的键（只对开机自动启动生效）。</summary>
+    public const string StartInTrayKey = "startInTray";
+
+    /// <summary>开关状态以注册表里的启动项为准：用户在任务管理器里删掉了，这里下次启动就是关的。</summary>
+    [ObservableProperty]
+    private bool _autoStartWithWindows = OperatingSystem.IsWindows() && AutoStart.IsEnabled();
+
+    [ObservableProperty]
+    private bool _startInTray = SettingsStore.Get(StartInTrayKey, true);
+
+    private bool _applyingAutoStart;
+
+    // 两个开关任何一个变了都重新写一遍启动项（「直接藏到托盘」写在启动命令的参数里）
+    partial void OnAutoStartWithWindowsChanged(bool value) => ApplyAutoStart();
+    partial void OnStartInTrayChanged(bool value) => ApplyAutoStart();
+
+    /// <summary>
+    /// 把开关写进当前用户的启动项。写不进去就记日志，并把开关退回系统里的真实状态——
+    /// 别让开关显示「开着」而系统里其实没有。
+    /// </summary>
+    private void ApplyAutoStart()
+    {
+        if (_applyingAutoStart) return;
+        _applyingAutoStart = true;
+        try
+        {
+            if (OperatingSystem.IsWindows()) AutoStart.Set(AutoStartWithWindows, StartInTray);
+            SettingsStore.Set(AutoStartKey, AutoStartWithWindows);
+            SettingsStore.Set(StartInTrayKey, StartInTray);
+            if (AutoStartWithWindows)
+                Log(SystemSource, "✔ 已开启开机自动启动" + (StartInTray ? "（启动后直接藏到托盘）" : "") + "：写入当前用户的启动项");
+            else
+                Log(SystemSource, "已关闭开机自动启动：从启动项里移除");
+        }
+        catch (Exception ex)
+        {
+            Log(SystemSource, "✘ 设置开机自动启动失败：" + ex.Message);
+            var actual = OperatingSystem.IsWindows() && AutoStart.IsEnabled();
+            if (actual != AutoStartWithWindows) AutoStartWithWindows = actual;
+        }
+        finally
+        {
+            _applyingAutoStart = false;
+        }
+    }
+
+    /// <summary>各页签的图标与标题。没列在这里的分组用枚举名兜底，页签照样出现。</summary>
+    private static readonly Dictionary<ToolGroup, (string Glyph, string Title)> TabTitles = new()
+    {
+        [ToolGroup.System] = ("🛠", "系统管理"),
+        [ToolGroup.Dev] = ("💻", "开发工具"),
+        [ToolGroup.Mcp] = ("🔌", "MCP 服务"),
+    };
+
+    private static HomeTabViewModel CreateTab(ToolGroup group)
+    {
+        var (glyph, title) = TabTitles.TryGetValue(group, out var t) ? t : ("📋", group.ToString());
+        return new HomeTabViewModel
+        {
+            Group = group,
+            TabId = "tab-home-" + group.ToString().ToLowerInvariant(),
+            Glyph = glyph,
+            Title = title,
+        };
+    }
 
     /// <summary>当前内容：主页卡片墙或某个工具的根视图。</summary>
     [ObservableProperty]
@@ -219,7 +339,7 @@ public partial class MainViewModel : ObservableObject, IToolHost
         set => StatusText = value;
     }
 
-    /// <summary>注册工具清单并注入主页视图（App 启动时调用一次）；同时恢复各卡片的自定义背景。</summary>
+    /// <summary>注册工具清单并注入主页视图（App 启动时调用一次）；按分组建页签，同时恢复各卡片的自定义背景。</summary>
     public void InitializeTools(IReadOnlyList<ToolModule> tools, HomeView home)
     {
         _home = home;
@@ -231,17 +351,32 @@ public partial class MainViewModel : ObservableObject, IToolHost
         // 上次选的主题
         SetTheme(Math.Clamp(SettingsStore.Get(ThemeSettingKey, 0), 0, 2));
 
+        // 先把每个分组对应的页签都建出来，卡片按模块声明的分组放进去
+        var tabs = Enum.GetValues<ToolGroup>().ToDictionary(g => g, CreateTab);
+
         foreach (var t in tools)
         {
             var card = new ToolCardViewModel(t, this);
             if (_cardAppearances.TryGetValue(t.Id, out var a)) card.RefreshAppearance(a);
             Cards.Add(card);
+            tabs[t.Group].Cards.Add(card);
         }
 
         var placeholder = new ToolCardViewModel(null, this);
         if (_cardAppearances.TryGetValue(PlaceholderKey, out var pa)) placeholder.RefreshAppearance(pa);
         Cards.Add(placeholder);   // 占位卡
+        tabs[ToolGroup.System].Cards.Add(placeholder);
+
+        // 标题栏的 MCP 状态条。到这一步各模块的静态构造已经跑过（上面 new 的时候），注册表是满的
+        McpStatus = new McpStatusBarViewModel(this);
+
+        foreach (var tab in tabs.Values.Where(tab => tab.Cards.Count > 0)) HomeTabs.Add(tab);
+        SelectedHomeTab = HomeTabs[0];
         CurrentView = home;
+
+        // 设置里开了就顺手把 MCP 网关拉起来（端口被占之类失败会进统一日志，不影响打开程序）
+        if (LaunchAutomationEnabled && McpAutoStart && McpStatus is { IsStopped: true })
+            McpStatus.StartGatewayCommand.Execute(null);
     }
 
     /// <summary>
@@ -293,7 +428,7 @@ public partial class MainViewModel : ObservableObject, IToolHost
         }
     }
 
-    /// <summary>打开「MCP 服务」设置弹窗（顶栏按钮与工具内入口共用）。</summary>
+    /// <summary>打开「MCP 服务」设置弹窗（标题栏 MCP 气泡里「MCP设置⚙」的命令；宿主内部也能直接调）。</summary>
     [RelayCommand]
     private void ShowMcpSettings()
     {
@@ -328,37 +463,35 @@ public partial class MainViewModel : ObservableObject, IToolHost
     /// <summary>主题记在设置表里的键（值 0=跟随系统 1=浅色 2=深色，重启保持）。</summary>
     private const string ThemeSettingKey = "theme";
 
-    /// <summary>主题循环索引：0=跟随系统 1=浅色 2=深色。</summary>
+    /// <summary>主题下拉框的选项，顺序与 <see cref="ThemeIndex"/> 一致。</summary>
+    public IReadOnlyList<string> ThemeNames { get; } = ["跟随系统", "浅色", "深色"];
+
     private int _themeIndex;
 
-    [ObservableProperty]
-    private string _themeText = "🌈 跟随系统";
-
-    /// <summary>循环切换主题变体：跟随系统 → 浅色 → 深色（RequestedThemeVariant，DynamicResource 即时刷新）。</summary>
-    [RelayCommand]
-    private void CycleTheme()
+    /// <summary>
+    /// 主题：0=跟随系统 1=浅色 2=深色（程序设置里的下拉框直接选）。
+    /// 启动时恢复保存的值走 <see cref="SetTheme"/>，不经过这里——只有用户动手选了才写回。
+    /// </summary>
+    public int ThemeIndex
     {
-        try
+        get => _themeIndex;
+        set
         {
-            SetTheme((_themeIndex + 1) % 3);
-            SettingsStore.Set(ThemeSettingKey, _themeIndex);
-            var name = _themeIndex switch
+            if (value < 0 || value >= ThemeNames.Count || value == _themeIndex) return;
+            try
             {
-                1 => "浅色",
-                2 => "深色",
-                _ => "跟随系统",
-            };
-            StatusText = $"主题已切换：{name}";
-            Log(SystemSource, $"主题已切换：{name}");
-        }
-        catch (Exception ex)
-        {
-            StatusText = "主题切换失败：" + ex.Message;
-            Log(SystemSource, "✘ 主题切换失败：" + ex.Message);
+                SetTheme(value);
+                SettingsStore.Set(ThemeSettingKey, value);
+                Log(SystemSource, $"主题已切换：{ThemeNames[value]}");
+            }
+            catch (Exception ex)
+            {
+                Log(SystemSource, "✘ 主题切换失败：" + ex.Message);
+            }
         }
     }
 
-    /// <summary>应用主题并更新按钮文字：0=跟随系统 1=浅色 2=深色。</summary>
+    /// <summary>应用主题：0=跟随系统 1=浅色 2=深色。只改界面，不写设置表。</summary>
     private void SetTheme(int index)
     {
         _themeIndex = index;
@@ -371,12 +504,7 @@ public partial class MainViewModel : ObservableObject, IToolHost
                 _ => ThemeVariant.Default,
             };
         }
-        ThemeText = index switch
-        {
-            1 => "🌈 浅色",
-            2 => "🌙 深色",
-            _ => "🌈 跟随系统",
-        };
+        OnPropertyChanged(nameof(ThemeIndex));
     }
 
     void IToolHost.Log(string source, string message) => Log(source, message);

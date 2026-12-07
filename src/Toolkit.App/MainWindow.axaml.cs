@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Toolkit.App.Services;
 using Toolkit.Shell.Storage;
+using Toolkit.App.ViewModels;
 
 namespace Toolkit.App;
 
@@ -38,11 +41,30 @@ public partial class MainWindow : Window
     /// <summary>窗口已经关了：关闭之后系统还会补发一次「失去焦点」，那时读到的位置不可信。</summary>
     private bool _closed;
 
+    /// <summary>托盘图标：窗口显示期间也在；最小化到托盘后靠它恢复 / 退出。</summary>
+    private TrayIcon? _tray;
+
+    /// <summary>窗口此刻藏在托盘里。藏起来之后不再记位置（隐藏的窗口查到的位置不可信）。</summary>
+    private bool _hiddenToTray;
+
+    /// <summary>上次保存的位置已经核对过一次（从托盘恢复时 OnOpened 会再跑，核对只做一次）。</summary>
+    private bool _fitted;
+
+    /// <summary>
+    /// 是否把窗口位置写进设置表。无界面测试台必须关掉它：窗口在那儿的位置和大小不是真的
+    /// （「藏到托盘前先记一次位置」照样会走 <see cref="SaveBounds"/>），曾把用户保存的窗口位置覆盖成 (0,0)。
+    /// </summary>
+    public static bool PersistBoundsEnabled { get; set; } = true;
+
+    /// <summary>用户明确要退出（托盘右键菜单、程序设置菜单）：之后到来的关闭不再改成「藏到托盘」。</summary>
+    private bool _exiting;
+
     public MainWindow()
     {
         InitializeComponent();
         // 失去焦点时也存一次位置（被强行结束时不至于全丢）：Window 没有 OnDeactivated 可重写，挂事件
         Deactivated += (_, _) => SaveBounds();
+        InitTray();
         // 上次的位置和大小在窗口显示前就能设。先不画出来（透明），等显示后核对完位置再显示，
         // 免得窗口先出现在屏幕中间、再跳到上次的位置。
         if (SettingsStore.Get<WindowBounds>(BoundsSettingKey) is { } saved)
@@ -58,6 +80,8 @@ public partial class MainWindow : Window
             if (saved.Maximized) WindowState = WindowState.Maximized;
             Opacity = 0;
         }
+        // 「启动后直接藏到托盘」：窗口显示后、还没画出来就藏起来（见 OnOpened），不会在屏幕上闪一下
+        if (StartOptions.StartInTray) Opacity = 0;
     }
 
     protected override void OnOpened(EventArgs e)
@@ -65,14 +89,27 @@ public partial class MainWindow : Window
         try
         {
             base.OnOpened(e);
-            if (_savedBounds is { } saved) FitToScreens(saved);
+            if (!_fitted)
+            {
+                _fitted = true;
+                if (_savedBounds is { } saved) FitToScreens(saved);
+            }
             // 窗口刚显示出来、位置已经定好：先记一次。之后关窗口时句柄已经没了，查不到位置，靠的就是这一条
             if (WindowState == WindowState.Normal) TrackNormalBounds();
         }
         finally
         {
-            // 不管核对成不成，窗口都要显示出来
-            Opacity = 1;
+            if (StartOptions.ConsumeStartInTray())
+            {
+                // 开机自启带来的启动：窗口此刻还是透明的，直接藏进托盘。从托盘恢复时 OnOpened 会再跑，
+                // 但参数只消费这一次，不会又藏回去
+                HideToTray();
+            }
+            else
+            {
+                // 不管核对成不成，窗口都要显示出来
+                Opacity = 1;
+            }
         }
     }
 
@@ -132,7 +169,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void SaveBounds()
     {
-        if (_closed) return;
+        if (!PersistBoundsEnabled || _closed || _hiddenToTray) return;
         if (WindowState == WindowState.Normal) TrackNormalBounds();
         if (!_haveNormalBounds) return;
         SettingsStore.Set(BoundsSettingKey, new WindowBounds
@@ -154,8 +191,75 @@ public partial class MainWindow : Window
         finally
         {
             _closed = true;
+            // 托盘图标随窗口移除：进程退出后它不会自己消失，会一直留在托盘里直到鼠标划过
+            _tray?.Dispose();
+            _tray = null;
             base.OnClosed(e);
         }
+    }
+
+    /// <summary>
+    /// 托盘图标：单击恢复窗口，右键菜单「显示主窗口 / 退出」。与窗口图标是同一份多尺寸 .ico，系统按 DPI 取帧。
+    /// 关闭按钮仍是退出（关窗口时一并移除图标）；只有最小化按钮会藏到托盘。
+    /// </summary>
+    private void InitTray()
+    {
+        var show = new NativeMenuItem { Header = "显示主窗口" };
+        show.Click += (_, _) => BringToFront();
+        var exit = new NativeMenuItem { Header = "退出" };
+        exit.Click += (_, _) => ExitApp();
+
+        var menu = new NativeMenu();
+        menu.Items.Add(show);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(exit);
+
+        _tray = new TrayIcon
+        {
+            Icon = Icon,
+            ToolTipText = "系统管理工具集（单击显示主窗口）",
+            Menu = menu,
+        };
+        _tray.Clicked += (_, _) => BringToFront();
+        if (Application.Current is { } app)
+            TrayIcon.SetIcons(app, new TrayIcons { _tray });
+    }
+
+    /// <summary>最小化到托盘：不缩到任务栏，而是把窗口藏起来。趁窗口还可见先记一次位置。</summary>
+    private void HideToTray()
+    {
+        if (_hiddenToTray) return;
+        SaveBounds();
+        _hiddenToTray = true;
+        Hide();
+    }
+
+    /// <summary>
+    /// 把窗口拿到前台：另一个实例被启动时（单实例）、或托盘图标被单击时。
+    /// 藏在托盘里就先显示出来；最小化着的先还原；然后激活。
+    /// </summary>
+    public void BringToFront()
+    {
+        if (_closed) return;
+        if (_hiddenToTray)
+        {
+            ShowFromTray();
+            return;
+        }
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>从托盘恢复：显示窗口（最小化着的先还原）并带到前台。</summary>
+    private void ShowFromTray()
+    {
+        if (_closed) return;
+        _hiddenToTray = false;
+        // 「启动后直接藏到托盘」进来的窗口还没画出来过（构造里是透明的）
+        Opacity = 1;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
     }
 
     /// <summary>
@@ -203,13 +307,55 @@ public partial class MainWindow : Window
         TrackNormalBounds();   // 拖完记一下新位置
     }
 
+    // 最小化按钮 = 藏到托盘（任务栏 / Win+D 这类系统最小化不受影响，仍是普通最小化）
     private void MinimizeClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        => WindowState = WindowState.Minimized;
+        => HideToTray();
 
     private void MaxRestoreClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+    // 关闭按钮的行为跟着设置走（默认藏到托盘）：分流在 OnClosing，Alt+F4、系统菜单「关闭」走同一条路
     private void CloseClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
+
+    // 气泡里的「MCP设置⚙」：先收起气泡，再弹设置窗口。设置窗口是模态的，不该压着一个没收起的气泡；
+    // 气泡平时靠「点别处 / 主窗口失去激活」关闭，模态窗口弹出时不保证及时，所以这里自己收
+    private void McpSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        McpStatusButton.Flyout?.Hide();
+        ((DataContext as MainViewModel)?.ShowMcpSettingsCommand)?.Execute(null);
+    }
+
+    /// <summary>
+    /// 所有关闭请求的分流。设置成「关闭按钮 = 最小化到托盘」时，点 ✕ / Alt+F4 / 系统菜单「关闭」都只是藏到托盘；
+    /// 明确的退出（托盘菜单、程序设置菜单）和系统关机不拦——拦了系统关机，Windows 会报「此应用阻止关机」。
+    /// </summary>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_exiting
+            && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+            && (DataContext as MainViewModel)?.CloseToTray == true)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    /// <summary>
+    /// 明确退出（托盘右键菜单、程序设置菜单）：置标志后走应用的 Shutdown——还开着的对话框会一起关掉，
+    /// 主窗口随后的关闭不会被 OnClosing 改成「藏到托盘」。主窗口此刻可能藏在托盘里，Shutdown 照样能关它。
+    /// </summary>
+    private void ExitApp()
+    {
+        _exiting = true;
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+        else
+            Close();
+    }
+
+    private void ExitAppClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ExitApp();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

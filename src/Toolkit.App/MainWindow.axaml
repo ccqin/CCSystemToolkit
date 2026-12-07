@@ -3,9 +3,26 @@
         xmlns:views="using:Toolkit.App.Views"
         x:Class="Toolkit.App.MainWindow"
         Title="系统管理工具集"
+        Icon="/Assets/stack-icon.ico"
         Width="1280" Height="860" MinWidth="1080" MinHeight="700"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="BorderOnly">
+
+    <!-- 气泡里「MCP设置⚙」的文字颜色：浅色跟系统强调色，深色换成更亮的变体（#0078D7 在深色底上对比度只有 3:1）。
+         主题里强调色只有 SystemAccentColor 一个资源：Fluent 主题用的是 UWP 那套名字，
+         WinUI 3 的 AccentTextFillColorPrimaryBrush / LayerFillColorDefaultBrush 等一律取不到（不报错，等于没写） -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="McpFlyoutActionBrush" Color="{DynamicResource SystemAccentColor}"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="McpFlyoutActionBrush" Color="#4CC2FF"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
 
     <Window.Styles>
         <!-- 自绘窗口按钮：与标题栏同高(40)、方形、透明底；内容 Panel 铺满按钮，
@@ -20,8 +37,8 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         </Style>
-        <!-- 标题栏按钮悬停色用硬编码（BorderOnly 自绘标题栏内模板部件 setter 的 DynamicResource 实测解析不到，
-             关闭按钮硬编码 #E81123 生效、Subtle/Accent DynamicResource 无效的同源现象） -->
+        <!-- 标题栏按钮悬停色用硬编码：原来写的 Subtle/Accent 开头的 DynamicResource 实测无效，不是 BorderOnly
+             自绘标题栏的问题——那批 WinUI 3 资源名在 Fluent 主题里根本不存在（见 Window.Resources 上方的说明） -->
         <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#330078D4"/>
         </Style>
@@ -48,6 +65,64 @@
         <Style Selector="Button.barbtn:pointerover">
             <Setter Property="Background" Value="#330078D4"/>
         </Style>
+        <!-- 标题栏 MCP 状态文字：运行中绿色、已停止灰色 -->
+        <Style Selector="TextBlock.mcpState[Tag=Running]">
+            <Setter Property="Foreground" Value="#107C10"/>
+        </Style>
+        <Style Selector="TextBlock.mcpState[Tag=Stopped]">
+            <Setter Property="Foreground" Value="#8A8A8A"/>
+        </Style>
+        <!-- 气泡标题行右侧的入口按钮（「MCP设置⚙」）：强调色文字、平时无底无边，悬停 / 按下才高亮 -->
+        <Style Selector="Button.flyoutAction">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource McpFlyoutActionBrush}"/>
+        </Style>
+        <!-- 悬停 / 按下时主题会把文字颜色换回普通前景色，这里保持强调色 -->
+        <Style Selector="Button.flyoutAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource McpFlyoutActionBrush}"/>
+        </Style>
+        <Style Selector="Button.flyoutAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource McpFlyoutActionBrush}"/>
+        </Style>
+
+        <!-- 程序设置气泡里的每一行：左边说明（标题 + 小字）、右边控件 -->
+        <Style Selector="Grid.settingRow">
+            <Setter Property="Margin" Value="0,4"/>
+            <Setter Property="ColumnSpacing" Value="12"/>
+        </Style>
+        <Style Selector="Grid.settingRowSub">
+            <Setter Property="Margin" Value="16,2,0,4"/>
+        </Style>
+        <Style Selector="StackPanel.settingText">
+            <Setter Property="Spacing" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.settingTitle">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.settingHint">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <!-- 开关不显示 On / Off：带着字会占掉一截宽度，左边说明被挤得折行 -->
+        <Style Selector="ToggleSwitch.settingControl">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="OnContent" Value=""/>
+            <Setter Property="OffContent" Value=""/>
+        </Style>
+        <Style Selector="ComboBox.settingControl">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="MinWidth" Value="108"/>
+        </Style>
+        <Style Selector="Separator.settingSeparator">
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
     </Window.Styles>
 
     <DockPanel>
@@ -58,8 +133,9 @@
             <Panel>
                 <!-- 约 7% 主题蓝叠层：铺满整栏（含边距区），给底色一点颜色倾向 -->
                 <Border Background="#120078D4" IsHitTestVisible="False"/>
-                <!-- 边距写在内容上（不写在外层 Border 的 Padding 上，否则叠层盖不到边缘出现空隙） -->
-                <Grid Margin="12,6" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                <!-- 边距写在内容上（不写在外层 Border 的 Padding 上，否则叠层盖不到边缘出现空隙）。
+                     主题切换在标题栏「⚙」程序设置里（原来这里的 🌈 按钮已移走） -->
+                <Grid Margin="12,6" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="权限:" Opacity="0.6"/>
                         <TextBlock Text="{Binding PrivilegeText}" Foreground="{Binding PrivilegeColor}" FontWeight="SemiBold"/>
@@ -80,10 +156,7 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <Button Grid.Column="4" Content="{Binding ThemeText}" Command="{Binding CycleThemeCommand}" Padding="14,4" Margin="8,0,0,0"
-                            AutomationProperties.AutomationId="btn-theme" AutomationProperties.Name="主题切换"
-                            ToolTip.Tip="循环切换界面主题：跟随系统 → 浅色 → 深色。"/>
-                    <TextBlock Grid.Column="5" Text="Avalonia · .NET 10" Opacity="0.45" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBlock Grid.Column="4" Text="Avalonia · .NET 10" Opacity="0.45" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </Grid>
             </Panel>
         </Border>
@@ -97,15 +170,15 @@
                 PointerPressed="TitleBar_PointerPressed"
                 PointerMoved="TitleBar_PointerMoved"
                 PointerReleased="TitleBar_PointerReleased">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
                 <!-- 可拖拽区底色：与底部状态栏同款浅灰，和内容区做轻微区分。
                      独立一层且不参与命中：实测直接给外层 Border 设 LayerFillColorAltBrush
-                     时栏内空白区域点击/拖拽全部落空（疑似 BorderOnly 下该 DynamicResource 未解析），
+                     时栏内空白区域点击/拖拽全部落空（原因：这个 WinUI 3 资源名在 Fluent 主题里不存在，见 Window.Resources 上方），
                      外层用显式 Transparent 保证整栏可命中 -->
-                <Border Grid.ColumnSpan="8" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                <Border Grid.ColumnSpan="9" Background="{DynamicResource LayerFillColorDefaultBrush}"
                         IsHitTestVisible="False"/>
                 <!-- 约 7% 主题蓝叠层：给标题栏底色一点颜色倾向（与底部状态栏一致） -->
-                <Border Grid.ColumnSpan="8" Background="#120078D4"
+                <Border Grid.ColumnSpan="9" Background="#120078D4"
                         IsHitTestVisible="False"/>
                 <TextBlock Grid.Column="0" Text="🧰" FontSize="15" VerticalAlignment="Center" Margin="12,0,8,0"/>
                 <Button Grid.Column="1" Classes="barbtn" Command="{Binding GoHomeCommand}"
@@ -119,17 +192,138 @@
                 </Button>
                 <TextBlock Grid.Column="2" Text="{Binding HeaderTitle}" FontSize="13" FontWeight="SemiBold"
                            VerticalAlignment="Center"/>
-                <Button Grid.Column="4" Classes="barbtn" Command="{Binding ShowMcpSettingsCommand}" Margin="0,0,6,0"
-                        AutomationProperties.AutomationId="btn-mcpsettings" AutomationProperties.Name="MCP服务设置"
-                        ToolTip.Tip="MCP 服务管理：启动/停止服务、复制接入 URL、管理 AI 客户端接入授权（令牌）。">
+
+                <!-- ===== MCP 状态「🔌 MCP ● 运行中 ▾」：点一下弹出气泡（各能力开关、启动 / 停止网关、MCP 设置入口） ===== -->
+                <Button x:Name="McpStatusButton" Grid.Column="4" Classes="barbtn" Margin="0,0,6,0"
+                        AutomationProperties.AutomationId="btn-mcpstatus"
+                        AutomationProperties.Name="{Binding McpStatus.StateButtonName}"
+                        ToolTip.Tip="MCP 服务：点一下打开各能力的开关、启动 / 停止服务与 MCP 设置。">
                     <Panel>
                         <Border Background="Transparent"/>
-                        <TextBlock Text="🔌 MCP 服务" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <TextBlock Text="🔌 MCP"/>
+                            <TextBlock Classes="mcpState" Tag="{Binding McpStatus.StateTag}" Text="{Binding McpStatus.StateText}"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="tb-mcpbar-state" AutomationProperties.Name="MCP服务状态"/>
+                            <TextBlock Text="▾" FontSize="9" Opacity="0.6" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Panel>
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                            <StackPanel x:Name="McpFlyoutContent" Width="272" Spacing="10" Margin="4,8">
+                                <!-- 标题行：左边标题，右边「MCP设置⚙」——弹出 MCP 设置窗口（端口、接入授权令牌、能力明细）。
+                                     这里是设置窗口在界面上唯一的入口 -->
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="MCP 服务" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Classes="flyoutAction" Content="MCP设置⚙" Click="McpSettingsClick"
+                                            ToolTip.Tip="MCP 设置：端口、AI 客户端接入授权（令牌）、各能力明细。"
+                                            AutomationProperties.AutomationId="btn-mcpsettings" AutomationProperties.Name="MCP服务设置"/>
+                                </Grid>
+                                <TextBlock Classes="mono" Text="{Binding McpStatus.StatusDetail}" FontSize="12" Opacity="0.7"
+                                           TextTrimming="CharacterEllipsis" IsVisible="{Binding McpStatus.IsRunning}"
+                                           AutomationProperties.AutomationId="tb-mcpbar-url" AutomationProperties.Name="MCP服务地址"/>
+                                <TextBlock Text="能力开关：关掉的不再提供给 AI，设置会记住" FontSize="11.5" Opacity="0.6" TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding McpStatus.Capabilities}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <!-- 文字在左、开关在右：Fluent 的 ToggleSwitch 把 Content 排在开关上方 -->
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="{Binding Description}"/>
+                                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" OnContent="" OffContent=""
+                                                              AutomationProperties.AutomationId="{Binding Id, StringFormat='chk-mcp-{0}'}"
+                                                              AutomationProperties.Name="{Binding Name}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Separator/>
+                                <Panel>
+                                    <Button Content="▶ 启动服务" Classes="accent" HorizontalAlignment="Stretch" Padding="12,6"
+                                            Command="{Binding McpStatus.StartGatewayCommand}" IsVisible="{Binding McpStatus.IsStopped}"
+                                            ToolTip.Tip="启动 MCP 网关：单端口对外提供全部已启用能力的工具，AI 客户端配置一条接入 URL 即可。"
+                                            AutomationProperties.AutomationId="btn-mcpbar-start" AutomationProperties.Name="启动MCP服务"/>
+                                    <Button Content="■ 停止服务" HorizontalAlignment="Stretch" Padding="12,6"
+                                            Command="{Binding McpStatus.StopGatewayCommand}" IsVisible="{Binding McpStatus.IsRunning}"
+                                            AutomationProperties.AutomationId="btn-mcpbar-stop" AutomationProperties.Name="停止MCP服务"/>
+                                </Panel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
                 </Button>
-                <Button Grid.Column="5" Classes="caption" Click="MinimizeClick"
-                        AutomationProperties.AutomationId="btn-win-min" AutomationProperties.Name="最小化"
-                        ToolTip.Tip="最小化">
+
+                <!-- 程序设置：主题、关闭按钮的行为、开机自启、MCP 自启动、退出 ===== -->
+                <Button Grid.Column="5" Classes="barbtn"
+                        AutomationProperties.AutomationId="btn-appsettings" AutomationProperties.Name="程序设置"
+                        ToolTip.Tip="程序设置：主题、关闭按钮的行为、开机自动启动、MCP 自动启动、退出程序。">
+                    <Panel>
+                        <Border Background="Transparent"/>
+                        <TextBlock Text="设置⚙" VerticalAlignment="Center"/>
+                    </Panel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <!-- 四组设置：主题 / 关闭按钮 / 开机自启 / MCP；每行左边说明、右边控件（样式见 settingRow 等） -->
+                            <StackPanel x:Name="AppSettingsContent" Width="312" Spacing="2" Margin="4,8">
+                                <TextBlock Text="程序设置" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+
+                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                                    <StackPanel Classes="settingText">
+                                        <TextBlock Classes="settingTitle" Text="主题"/>
+                                        <TextBlock Classes="settingHint" Text="界面的明暗，选了会记住"/>
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1" Classes="settingControl" ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeIndex}"
+                                              AutomationProperties.AutomationId="combo-theme" AutomationProperties.Name="主题"/>
+                                </Grid>
+
+                                <Separator Classes="settingSeparator"/>
+
+                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                                    <StackPanel Classes="settingText">
+                                        <TextBlock Classes="settingTitle" Text="✕ 关闭按钮：最小化到托盘"/>
+                                        <TextBlock Classes="settingHint" Text="关掉后，点 ✕ 直接退出程序（Alt+F4 同理）"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding CloseToTray}"
+                                                  AutomationProperties.AutomationId="chk-closetotray" AutomationProperties.Name="关闭按钮最小化到托盘"/>
+                                </Grid>
+
+                                <Separator Classes="settingSeparator"/>
+
+                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                                    <StackPanel Classes="settingText">
+                                        <TextBlock Classes="settingTitle" Text="开机自动启动"/>
+                                        <TextBlock Classes="settingHint" Text="写入当前用户的启动项，随时可以在这里关掉"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding AutoStartWithWindows}"
+                                                  AutomationProperties.AutomationId="chk-autostart" AutomationProperties.Name="开机自动启动"/>
+                                </Grid>
+                                <Grid Classes="settingRow settingRowSub" ColumnDefinitions="*,Auto" IsEnabled="{Binding AutoStartWithWindows}">
+                                    <TextBlock Classes="settingTitle" Text="启动后直接藏到托盘" VerticalAlignment="Center"
+                                               ToolTip.Tip="开机启动命令里带上 --minimized：窗口一打开就藏进托盘，不来打扰。"/>
+                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding StartInTray}"
+                                                  AutomationProperties.AutomationId="chk-startintray" AutomationProperties.Name="启动后直接藏到托盘"/>
+                                </Grid>
+
+                                <Separator Classes="settingSeparator"/>
+
+                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                                    <StackPanel Classes="settingText">
+                                        <TextBlock Classes="settingTitle" Text="启动程序时自动启动 MCP 网关"/>
+                                        <TextBlock Classes="settingHint" Text="程序常驻托盘，AI 客户端随时能连上"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding McpAutoStart}"
+                                                  AutomationProperties.AutomationId="chk-mcpautostart" AutomationProperties.Name="启动程序时自动启动MCP网关"/>
+                                </Grid>
+
+                                <Separator Classes="settingSeparator"/>
+                                <Button Content="退出程序" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,6,0,0"
+                                        Click="ExitAppClick"
+                                        AutomationProperties.AutomationId="btn-exitapp" AutomationProperties.Name="退出程序"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Grid.Column="6" Classes="caption" Click="MinimizeClick"
+                        AutomationProperties.AutomationId="btn-win-min" AutomationProperties.Name="最小化到托盘"
+                        ToolTip.Tip="最小化到托盘：窗口藏起来，单击托盘图标恢复。">
                     <!-- Panel 显式 46x40 铺满按钮：Fluent 模板不吃 Stretch 内容对齐，不显式给尺寸
                          时 Panel 塌缩到字形大小，按钮边缘点击会穿透到标题栏拖拽区 -->
                     <Panel Width="46" Height="40">
@@ -137,7 +331,7 @@
                         <TextBlock Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Panel>
                 </Button>
-                <Button Grid.Column="6" Classes="caption" Click="MaxRestoreClick"
+                <Button Grid.Column="7" Classes="caption" Click="MaxRestoreClick"
                         AutomationProperties.AutomationId="btn-win-max" AutomationProperties.Name="最大化或还原"
                         ToolTip.Tip="最大化 / 还原">
                     <Panel Width="46" Height="40">
@@ -146,9 +340,10 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Panel>
                 </Button>
-                <Button Grid.Column="7" Classes="caption captionClose" Click="CloseClick"
-                        AutomationProperties.AutomationId="btn-win-close" AutomationProperties.Name="关闭"
-                        ToolTip.Tip="关闭">
+                <!-- 关闭按钮的行为跟着设置走（默认最小化到托盘）：分流在 OnClosing 里，Alt+F4、系统菜单「关闭」走同一条路 -->
+                <Button Grid.Column="8" Classes="caption captionClose" Click="CloseClick"
+                        AutomationProperties.AutomationId="btn-win-close" AutomationProperties.Name="{Binding CloseButtonTip}"
+                        ToolTip.Tip="{Binding CloseButtonTip}">
                     <Panel Width="46" Height="40">
                         <Border Background="Transparent"/>
                         <TextBlock Text="✕" HorizontalAlignment="Center" VerticalAlignment="Center"/>

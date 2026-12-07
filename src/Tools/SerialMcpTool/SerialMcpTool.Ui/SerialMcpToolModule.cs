@@ -18,6 +18,7 @@ public sealed class SerialMcpToolModule : ToolModule
     public override string Id => "serialmcp";
     public override string Title => ToolTitle;
     public override string Glyph => "🔌";
+    public override ToolGroup Group => ToolGroup.Mcp;
 
     public override string Description =>
         "内置串口 MCP 服务器：AI 客户端通过 MCP 协议打开串口、收发数据，卡片实时显示 AI 下发与串口返回的内容；支持手动发送测试与 HEX 显示。服务启停/接入令牌在顶栏「MCP 服务」中统一管理。";

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using FluentFTP;
 using Renci.SshNet;
+using Renci.SshNet.Common;
 
 namespace FileTransferTool.Core;
 
@@ -85,8 +87,8 @@ public static class TransferServices
                 ssh.Connect();
                 try
                 {
-                    var quoted = remotePath.Replace("\"", "\\\"");
-                    var result = ssh.RunCommand($"rm -f -- \"{quoted}\"");
+                    // 远程路径来自调用方，拼进 shell 命令前必须按规则加引号；命令由 ScpPath 统一生成（它已经带引号，别再包一层）
+                    var result = ssh.RunCommand(ScpPath.RmCommand(remotePath));
                     if (result.Error.Length > 0)
                         throw new InvalidOperationException("rm 失败：" + result.Error.Trim());
                 }
@@ -125,7 +127,7 @@ public static class TransferServices
             }
             default:
             {
-                using var scp = new ScpClient(SshConnection(site));
+                using var scp = new ScpClient(SshConnection(site), ScpPath.Transformation);
                 scp.Connect();
                 if (!scp.IsConnected) throw new InvalidOperationException("SCP 服务器连接失败（主机/端口/认证）");
                 break;
@@ -275,7 +277,9 @@ public static class TransferServices
 
     private static long Scp(TransferSite site, TransferDirection dir, string localPath, string remotePath)
     {
-        using var scp = new ScpClient(SshConnection(site));
+        if (string.IsNullOrWhiteSpace(remotePath))
+            throw new InvalidOperationException("远程路径不能为空");
+        using var scp = new ScpClient(SshConnection(site), ScpPath.Transformation);
         scp.Connect();
         if (!scp.IsConnected) throw new InvalidOperationException("SCP 服务器连接失败");
         try
@@ -283,7 +287,7 @@ public static class TransferServices
             if (dir == TransferDirection.Upload)
             {
                 var info = new FileInfo(localPath);
-                scp.Upload(info, remotePath);   // 远程可为目录或完整路径
+                ScpUpload(scp, info, ScpUploadPath(remotePath, info.Name));
                 return info.Length;
             }
             // 下载：localPath 为目标文件路径（父目录须存在）
@@ -298,6 +302,56 @@ public static class TransferServices
         finally
         {
             try { scp.Disconnect(); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// SCP 上传用的远程路径：完整文件路径，或以 / 结尾的目录（传进该目录、沿用本地文件名）。
+    /// SSH.NET 2026 起由客户端把路径按 / 拆成「目录 + 文件名」，以 / 结尾时库直接抛异常，所以这里补上本地文件名；
+    /// 盘符开头的 Windows 路径换成 / 分隔——库只认 /，整条反斜杠路径会被当成一个文件名、落不到指定目录里。
+    /// </summary>
+    private static string ScpUploadPath(string remotePath, string localFileName)
+    {
+        var path = remotePath;
+        if (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':')
+            path = path.Replace('\\', '/');
+        return path.EndsWith('/') ? path + localFileName : path;
+    }
+
+    /// <summary>
+    /// 执行一次 SCP 上传。SSH.NET 2026 起上传命令默认带 -d（让服务器先确认目标确实是目录），带来两个要兜住的情况：
+    /// ① 有的 scp 实现（库文档点名 Cisco）不认 -d，命令根本没跑起来就退出了 → 去掉 -d 再试一次；
+    /// ② 路径的最后一段现在一律被当成文件名，传的如果是已存在的目录，服务器会报错 → 按「目录 + 本地文件名」再试一次。
+    /// </summary>
+    private static void ScpUpload(ScpClient scp, FileInfo info, string remotePath)
+    {
+        try
+        {
+            scp.Upload(info, remotePath);
+        }
+        catch (ScpException first) when (scp.UseDirectoryFlag)
+        {
+            // 带 -d 时，这第二次只要目标不是目录就会立刻被服务器拒绝、不收数据：所以它只会多花一个往返，不会把文件写到别处
+            try
+            {
+                scp.Upload(info, remotePath + "/" + info.Name);
+            }
+            catch (Exception second) when (second is ScpException or InvalidOperationException)
+            {
+                ExceptionDispatchInfo.Capture(first).Throw();
+            }
+        }
+        catch (SshException first) when (scp.UseDirectoryFlag && first is not SshConnectionException)
+        {
+            scp.UseDirectoryFlag = false;
+            try
+            {
+                scp.Upload(info, remotePath);
+            }
+            catch (SshException second)
+            {
+                throw new InvalidOperationException($"SCP 上传失败：{second.Message}（带 -d 的第一次：{first.Message}）", second);
+            }
         }
     }
 }

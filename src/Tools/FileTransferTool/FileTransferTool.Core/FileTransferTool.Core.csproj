@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- SFTP / SCP（SSH 通道） -->
-    <PackageReference Include="SSH.NET" Version="2024.2.0" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <!-- FTP / FTPS -->
     <PackageReference Include="FluentFTP" Version="48.0.3" />
   </ItemGroup>

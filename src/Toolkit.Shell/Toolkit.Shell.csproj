@@ -12,6 +12,9 @@
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <!-- 统一持久化存储（流量历史/日志等），内嵌 e_sqlite3 无需额外 native 包 -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.4" />
+    <!-- 上面那个包传递带进的 SQLitePCLRaw.lib.e_sqlite3 是 2.1.10，捆绑的 SQLite 早于 3.50.2（GHSA-2m69-gcr7-jv3q，高危）。
+         这里直接引用把它抬到最新版——包版本号的前三段就是捆绑的 SQLite 版本。直接引用优先于传递依赖，其余 SQLitePCLRaw 组件不用动 -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
   </ItemGroup>
 
 </Project>

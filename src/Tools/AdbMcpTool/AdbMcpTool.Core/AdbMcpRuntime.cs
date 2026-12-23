@@ -202,6 +202,37 @@ public sealed partial class AdbMcpRuntime
         }, ct, grant.HasValue, grant: grant, capture: true);
     }
 
+    private bool _installing;
+
+    // 安装可能等待手机端确认，不占用镜像和手动输入的命令队列。
+    public async Task InstallApk(AdbDevice device, string path, CancellationToken ct)
+    {
+        CancellationTokenSource linked;
+        lock (_sync)
+        {
+            if (_selected != device || !device.Online) throw new InvalidOperationException("请重新选择在线设备。");
+            if (_installing) throw new InvalidOperationException("已有安装任务正在进行。");
+            linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _session.Token);
+            _installing = true;
+        }
+        using (linked)
+        {
+            var start = Stopwatch.GetTimestamp();
+            var ok = false;
+            try
+            {
+                await AdbService.InstallApk(device, path, linked.Token).ConfigureAwait(false);
+                linked.Token.ThrowIfCancellationRequested();
+                ok = true;
+            }
+            finally
+            {
+                lock (_sync) _installing = false;
+                Record("手动", "安装 APK", ok, (int)Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+        }
+    }
+
     public Task WakeForPin(AdbDevice d, CancellationToken ct) =>
         Input(d, "唤醒密码盘", t => AdbService.WakeForPin(d, t), ct, null);
 

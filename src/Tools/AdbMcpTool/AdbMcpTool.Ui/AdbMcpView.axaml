@@ -18,8 +18,10 @@
         <TextBlock Grid.Column="1" Text="{Binding Metrics}" FontSize="12"/>
       </Grid>
     </Grid>
-    <ScrollViewer Grid.Column="1" x:Name="Panel" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="10" Margin="0,0,8,0">
+    <TabControl Grid.Column="1" x:Name="PanelTabs" SelectedIndex="0" AutomationProperties.AutomationId="tabs-adb" AutomationProperties.Name="ADB 手机控制页签">
+      <TabItem Header="手机控制" AutomationProperties.AutomationId="tab-adbcontrol" AutomationProperties.Name="手机控制">
+        <ScrollViewer x:Name="Panel" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10" Margin="0,0,8,0">
         <Border Classes="card"><StackPanel Spacing="8">
           <TextBlock Classes="sectionTitle" Text="连接与镜像"/>
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
@@ -36,7 +38,19 @@
             <Button Content="使用当前亮屏" Command="{Binding UseLitDisplayCommand}" ToolTip.Tip="折叠屏：合盖点亮外屏后点击，切屏会撤销 AI 授权" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adblitdisplay" AutomationProperties.Name="使用当前亮屏并开始镜像"/>
             <Button Content="停止" Command="{Binding StopCommand}" IsEnabled="{Binding Running}" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adbstop" AutomationProperties.Name="停止镜像"/>
             <Button Content="保存截图" Click="Save" AutomationProperties.AutomationId="btn-adbsave" AutomationProperties.Name="保存手机截图"/>
+            <Button Content="安装 APK…" Click="PickApk" IsEnabled="{Binding !Installing}" Margin="6,0,0,0" AutomationProperties.AutomationId="btn-adbapk" AutomationProperties.Name="选择 APK 安装包"/>
           </WrapPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasApkPrompt}">
+            <TextBlock Text="{Binding ApkPrompt}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="确认安装" Classes="accent" Command="{Binding ConfirmApkCommand}" AutomationProperties.AutomationId="btn-adbapkconfirm" AutomationProperties.Name="确认安装 APK"/>
+              <Button Content="取消" Command="{Binding CancelApkCommand}" AutomationProperties.AutomationId="btn-adbapkcancel" AutomationProperties.Name="取消安装 APK"/>
+            </StackPanel>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasInstallMessage}">
+            <TextBlock Text="{Binding InstallMessage}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.AutomationId="tb-adbapkstatus" AutomationProperties.Name="APK 安装状态"/>
+            <Button Grid.Column="1" Content="停止等待" IsVisible="{Binding Installing}" Command="{Binding StopInstallCommand}" AutomationProperties.AutomationId="btn-adbapkstop" AutomationProperties.Name="停止等待 APK 安装"/>
+          </Grid>
           <CheckBox IsChecked="{Binding Allowed, Mode=OneWay}" Click="Grant" IsEnabled="{Binding CanGrant}" Content="允许已接入网关的 AI 查看和操作此设备（本次连接）" AutomationProperties.AutomationId="chk-adbgrant" AutomationProperties.Name="授权 AI 控制当前设备"/>
           <TextBlock IsVisible="{Binding !Enabled}" Text="如需 AI 操作，请先在顶栏 MCP 服务中启用 ADB。" FontSize="12" Opacity="0.75"/>
         </StackPanel></Border>
@@ -74,7 +88,32 @@
             <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" TextWrapping="Wrap" FontSize="13"/></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </StackPanel></Border>
-      </StackPanel>
-    </ScrollViewer>
+        </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="ADB 命令" AutomationProperties.AutomationId="tab-adbcommand" AutomationProperties.Name="ADB 命令">
+        <Grid Margin="0,0,8,0" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="sectionTitle" Text="ADB 命令行"/>
+              <TextBlock Text="输入 adb 命令或省略 adb 前缀。命令绑定当前选中的手机，不要添加 -s 或 -t。" TextWrapping="Wrap" FontSize="12" Opacity="0.75"/>
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsEnabled="{Binding Online}">
+                <TextBox Text="{Binding CommandLine, Mode=TwoWay}" IsReadOnly="{Binding ExecuteAdbCommand.IsRunning}" PlaceholderText="adb shell wm size" IsUndoEnabled="False" AutomationProperties.AutomationId="input-adbcmd" AutomationProperties.Name="ADB 命令">
+                  <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ExecuteAdbCommand}"/></TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Content="执行" Classes="accent" Command="{Binding ExecuteAdbCommand}" IsVisible="{Binding !ExecuteAdbCommand.IsRunning}" AutomationProperties.AutomationId="btn-adbrun" AutomationProperties.Name="执行 ADB 命令"/>
+                <Button Grid.Column="1" Content="停止" Command="{Binding ExecuteAdbCancelCommand}" IsVisible="{Binding ExecuteAdbCommand.IsRunning}" AutomationProperties.AutomationId="btn-adbcancel" AutomationProperties.Name="停止 ADB 命令"/>
+                <Button Grid.Column="2" Content="清空" Command="{Binding ResetConsoleCommand}" IsEnabled="{Binding !ExecuteAdbCommand.IsRunning}" AutomationProperties.AutomationId="btn-adbreset" AutomationProperties.Name="清空命令和输出"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Grid.Row="1" Classes="sectionTitle" Text="完整输出"/>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="260">
+            <TextBox Text="{Binding CommandOutput, Mode=OneWay}" IsVisible="{Binding HasOutput}" IsReadOnly="True" IsUndoEnabled="False" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" AutomationProperties.AutomationId="tb-adboutput" AutomationProperties.Name="ADB 命令完整输出"/>
+          </ScrollViewer>
+          <TextBlock Grid.Row="2" Text="执行命令后，标准输出和错误输出会显示在这里。" IsVisible="{Binding !HasOutput}" Opacity="0.6" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Grid>
+      </TabItem>
+    </TabControl>
   </Grid>
 </UserControl>

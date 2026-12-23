@@ -43,7 +43,7 @@ internal static class AdbService
     private static Task<byte[]> Run(string exe, CancellationToken cancel, params string[] args) =>
         RunProcess(exe, cancel, args, null);
 
-    private static async Task<byte[]> RunProcess(string exe, CancellationToken cancel, string[] args, string? input)
+    private static async Task<byte[]> RunProcess(string exe, CancellationToken cancel, string[] args, string? input, bool installing = false)
     {
         if (!Path.IsPathFullyQualified(exe) || !File.Exists(exe) || !Path.GetFileName(exe).Equals("adb.exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("请先选择有效的 adb.exe");
@@ -52,7 +52,7 @@ internal static class AdbService
         if (input != null) start.StandardInputEncoding = new UTF8Encoding(false);
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        timeout.CancelAfter(installing ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(12));
         cancel.ThrowIfCancellationRequested();
         using var p = Process.Start(start) ?? throw new InvalidOperationException("无法启动 ADB");
         using var registration = timeout.Token.Register(() => { try { p.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } });
@@ -68,10 +68,47 @@ internal static class AdbService
             await Task.WhenAll(error, p.StandardOutput.BaseStream.CopyToAsync(data, timeout.Token), p.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
         }
-        catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new TimeoutException("ADB 超时，请检查连接"); }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            throw new TimeoutException(installing ? "安装等待超过 5 分钟，请在手机上检查安装结果。" : "ADB 超时，请检查连接");
+        }
+        if (installing)
+        {
+            var output = Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length) + "\n" + await error.ConfigureAwait(false);
+            var code = Regex.Match(output, @"\bINSTALL_(?:FAILED|PARSE_FAILED)_[A-Z0-9_]{1,80}\b").Value;
+            if (p.ExitCode != 0 || code.Length > 0 || !Regex.IsMatch(output, @"(?m)^Success\s*$"))
+                throw new IOException(InstallError(code));
+        }
         // 原始 stderr 可能含输入文本或设备标识，不传入日志或网关。
         if (p.ExitCode != 0) throw new IOException("ADB 执行失败，请刷新设备并检查调试授权");
         return data.ToArray();
+    }
+
+    private static string InstallError(string code)
+    {
+        var reason = code switch
+        {
+            "INSTALL_FAILED_UPDATE_INCOMPATIBLE" => "与已安装应用的签名不一致",
+            "INSTALL_FAILED_VERSION_DOWNGRADE" => "安装包版本低于已安装版本",
+            "INSTALL_FAILED_INSUFFICIENT_STORAGE" => "手机存储空间不足",
+            "INSTALL_FAILED_USER_RESTRICTED" or "INSTALL_FAILED_ABORTED" => "手机拒绝了安装，请检查手机上的确认提示或 USB 安装设置",
+            "INSTALL_FAILED_NO_MATCHING_ABIS" => "安装包与手机处理器架构不匹配",
+            "INSTALL_FAILED_OLDER_SDK" => "手机 Android 版本过低",
+            "INSTALL_FAILED_MISSING_SPLIT" => "缺少拆分包，请选择完整的单文件 APK",
+            "INSTALL_FAILED_INVALID_APK" or "INSTALL_PARSE_FAILED_NOT_APK" => "安装包无效或损坏",
+            _ => "请检查手机连接、安装包和手机上的提示"
+        };
+        return code.Length == 0 ? $"未确认安装成功，{reason}。" : $"安装失败：{reason}（{code}）";
+    }
+
+    public static async Task InstallApk(AdbDevice d, string path, CancellationToken ct)
+    {
+        if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetExtension(path), ".apk", StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(path) || new FileInfo(path).Length == 0)
+            throw new ArgumentException("请选择存在且非空的本地 APK 文件。");
+        if (!(await List(d.Exe, ct).ConfigureAwait(false)).Contains(d.Connection))
+            throw new IOException("手机连接已改变，请重新选择设备和安装包。");
+        await RunProcess(d.Exe, ct, ["-t", d.Transport.ToString(), "install", "-r", path], null, installing: true).ConfigureAwait(false);
     }
 
     public static async Task<AdbDevice[]> List(string exe, CancellationToken ct)

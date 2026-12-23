@@ -22,6 +22,13 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     [ObservableProperty] private AdbDevice? device;
     [ObservableProperty] private string status = "正在查找设备…";
     [ObservableProperty] private string metrics = "";
+    private CancellationTokenSource? _install;
+    private (AdbDevice Device, string Path)? _pendingApk;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasApkPrompt))] private string apkPrompt = "";
+    [ObservableProperty] private bool installing;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasInstallMessage))] private string installMessage = "";
+    public bool HasApkPrompt => ApkPrompt.Length != 0;
+    public bool HasInstallMessage => InstallMessage.Length != 0;
     [ObservableProperty] private bool running;
     [ObservableProperty] private string mirrorHint = "选择在线设备后开始镜像";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGrant))] private bool pinBusy;
@@ -65,6 +72,9 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     {
         Runtime.Changed -= Changed;
         Runtime.StateChanged -= Changed;
+        ResetConsole();
+        CancelApk();
+        InstallMessage = "";
         _page?.Cancel();
         _page?.Dispose();
         _page = null;
@@ -95,6 +105,8 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     partial void OnDeviceChanged(AdbDevice? value)
     {
         if (_loading) return;
+        ResetConsole();
+        CancelApk();
         ++_scanVersion;
         Stop();
         Runtime.Select(value);
@@ -104,6 +116,8 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     }
     private void SetDevices(AdbDevice[] list, AdbDevice? chosen)
     {
+        if (chosen != Device) ResetConsole();
+        if (chosen != _pendingApk?.Device) CancelApk();
         _loading = true;
         try { Devices = list; Device = chosen; }
         finally { _loading = false; }
@@ -156,6 +170,70 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
             else Error(ex);
         }
         catch (Exception) when (ct.IsCancellationRequested) { }
+    }
+
+    [ObservableProperty] private string commandLine = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasOutput))] private string commandOutput = "";
+    public bool HasOutput => !string.IsNullOrEmpty(CommandOutput);
+    private int _consoleVersion;
+
+    [RelayCommand] private void ResetConsole()
+    {
+        ++_consoleVersion;
+        ExecuteAdbCommand.Cancel();
+        CommandLine = CommandOutput = "";
+    }
+
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task ExecuteAdb(CancellationToken ct)
+    {
+        if (_page == null || !Online || Device is not { } target) return;
+        var version = _consoleVersion;
+        CommandOutput = $"正在执行 · {target.Serial}";
+        string result;
+        try { result = await Runtime.RunLocalCommand(target, CommandLine, ct); }
+        catch (OperationCanceledException) { result = "已停止"; }
+        catch (Exception ex) { result = ex.Message; }
+        if (version == _consoleVersion && target == Runtime.Selected) CommandOutput = result;
+    }
+
+    internal void PrepareApk(AdbDevice target, string path)
+    {
+        if (_page == null || Installing) return;
+        if (!Online || Device != target) { InstallMessage = "设备已改变，请重新选择安装包。"; return; }
+        _pendingApk = (target, path);
+        InstallMessage = "";
+        ApkPrompt = $"安装包：{path}\n目标：{target.Model}（{target.Serial}）\n如已安装同一应用，将尝试覆盖更新并保留数据。请只安装可信来源的 APK。";
+    }
+
+    [RelayCommand] private void CancelApk()
+    {
+        _pendingApk = null;
+        ApkPrompt = "";
+    }
+
+    [RelayCommand] private void StopInstall() => _install?.Cancel();
+
+    [RelayCommand] private async Task ConfirmApk()
+    {
+        if (_pendingApk is not { } apk || Installing || _page == null) return;
+        CancelApk();
+        if (!Online || Device != apk.Device) { InstallMessage = "设备已改变，未开始安装。"; return; }
+        var page = _page;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(page.Token);
+        _install = cancellation;
+        Installing = true;
+        InstallMessage = "正在安装 APK，请留意手机上的确认提示。离开页面或切换设备会停止等待。";
+        string result;
+        try
+        {
+            await Runtime.InstallApk(apk.Device, apk.Path, cancellation.Token);
+            result = $"安装成功：{Path.GetFileName(apk.Path)}";
+        }
+        catch (OperationCanceledException) { result = "已停止等待，手机可能仍在安装，请在原设备上确认结果。"; }
+        catch (Exception ex) { result = ex.Message; }
+        finally { _install = null; Installing = false; }
+        if (page == _page) InstallMessage = result;
     }
 
     [RelayCommand] private Task UseLitDisplay() => Perform(async (d, ct) =>

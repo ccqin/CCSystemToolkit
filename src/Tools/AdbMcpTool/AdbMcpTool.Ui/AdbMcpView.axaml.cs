@@ -125,6 +125,23 @@ public partial class AdbMcpView : UserControl
         }
         catch (Exception ex) { Vm.Error(ex); }
     }
+    private async void PickApk(object? sender, RoutedEventArgs e)
+    {
+        if (!Vm.Online || Vm.Device is not { } target || Vm.Installing) return;
+        Vm.CancelApkCommand.Execute(null);
+        try
+        {
+            var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = "选择 APK 安装包", AllowMultiple = false,
+                FileTypeFilter = [new("Android 安装包") { Patterns = ["*.apk"] }]
+            });
+            if (files.Count == 0) return;
+            if (files[0].TryGetLocalPath() is { } path) Vm.PrepareApk(target, path);
+            else Vm.InstallMessage = "请选择电脑上的 APK 文件。";
+        }
+        catch (Exception ex) { Vm.InstallMessage = ex.Message; }
+    }
     private async void Save(object? sender, RoutedEventArgs e) => await Vm.Perform(async (device, ct) =>
     {
         var frame = await Runtime.Capture(device, ct);

@@ -9,7 +9,7 @@
         <Grid x:Name="Surface" Background="Transparent" PointerPressed="Press" PointerReleased="Release" PointerCaptureLost="Lost" DoubleTapped="Zoom"
               AutomationProperties.AutomationId="img-adb" AutomationProperties.Name="手机镜像">
           <Image x:Name="Screen" Stretch="Uniform" IsHitTestVisible="False"/>
-          <TextBlock Text="选择在线设备后开始镜像" Foreground="#DAE1EB" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasFrame}"/>
+          <TextBlock Text="{Binding MirrorHint}" TextAlignment="Center" TextWrapping="Wrap" Foreground="#DAE1EB" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasFrame}"/>
           <Canvas IsHitTestVisible="False"><Ellipse x:Name="Marker" Width="28" Height="28" Stroke="White" StrokeThickness="2" IsVisible="False"/></Canvas>
         </Grid>
       </Border>
@@ -33,6 +33,7 @@
           <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="tb-adbstatus" AutomationProperties.Name="操作状态"/>
           <WrapPanel IsEnabled="{Binding Online}">
             <Button Content="开始镜像" Classes="accent" Command="{Binding StartCommand}" IsEnabled="{Binding !Running}" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adbstart" AutomationProperties.Name="开始镜像"/>
+            <Button Content="使用当前亮屏" Command="{Binding UseLitDisplayCommand}" ToolTip.Tip="折叠屏：合盖点亮外屏后点击，切屏会撤销 AI 授权" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adblitdisplay" AutomationProperties.Name="使用当前亮屏并开始镜像"/>
             <Button Content="停止" Command="{Binding StopCommand}" IsEnabled="{Binding Running}" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adbstop" AutomationProperties.Name="停止镜像"/>
             <Button Content="保存截图" Click="Save" AutomationProperties.AutomationId="btn-adbsave" AutomationProperties.Name="保存手机截图"/>
           </WrapPanel>
@@ -50,6 +51,18 @@
             <Button Grid.Row="1" Grid.Column="1" Classes="key" Content="音量 −" Command="{Binding KeyCommand}" CommandParameter="VOLUME_DOWN" AutomationProperties.AutomationId="btn-adbdown" AutomationProperties.Name="降低音量"/>
             <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Classes="key" Content="唤醒屏幕" Command="{Binding KeyCommand}" CommandParameter="WAKEUP" AutomationProperties.AutomationId="btn-adbwake" AutomationProperties.Name="唤醒屏幕"/>
           </Grid>
+        </StackPanel></Border>
+        <Border Classes="card" IsEnabled="{Binding Online}"><StackPanel Spacing="6" IsEnabled="{Binding !PinBusy}">
+          <TextBlock Classes="sectionTitle" Text="锁屏密码"/>
+          <TextBlock Text="请先确认手机显示空白密码框。锁屏时镜像可能变黑，解锁后会自动恢复。" TextWrapping="Wrap" FontSize="12"/>
+          <TextBlock Text="AI 已授权：任一已接入的客户端都能在 60 秒内提交一次。手动解锁请先撤销 AI 授权。" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Allowed}"/>
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding !PinReady}">
+            <Button Content="唤醒密码盘" Command="{Binding WakeForPinCommand}" AutomationProperties.AutomationId="btn-adbwakepin" AutomationProperties.Name="唤醒密码盘"/>
+            <TextBox Grid.Column="1" x:Name="PinBox" PasswordChar="●" IsUndoEnabled="False" MaxLength="64" PlaceholderText="PIN 或密码" AutomationProperties.AutomationId="input-adbpin" AutomationProperties.Name="锁屏密码"/>
+            <Button Grid.Column="2" Content="输入解锁" IsVisible="{Binding !Allowed}" Click="SubmitPin" AutomationProperties.AutomationId="btn-adbunlock" AutomationProperties.Name="输入解锁"/>
+            <Button Grid.Column="2" Content="允许 AI 解锁一次" IsVisible="{Binding Allowed}" Click="ArmPin" AutomationProperties.AutomationId="btn-adbarmpin" AutomationProperties.Name="允许 AI 解锁一次"/>
+          </Grid>
+          <Button Content="已准备单次解锁 · 点击取消" IsVisible="{Binding PinReady}" Click="CancelPin" AutomationProperties.AutomationId="btn-adbcancelpin" AutomationProperties.Name="取消单次解锁授权"/>
         </StackPanel></Border>
         <Border Classes="card"><StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

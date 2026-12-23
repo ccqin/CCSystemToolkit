@@ -21,8 +21,33 @@ public partial class AdbMcpView : UserControl
     {
         InitializeComponent();
         _hide.Tick += (_, _) => { Marker.IsVisible = false; _hide.Stop(); };
-        AttachedToVisualTree += (_, _) => { Vm.Display += Show; Runtime.Pointed += Mark; Vm.Attach(); };
-        DetachedFromVisualTree += (_, _) => { Runtime.Pointed -= Mark; Vm.Detach(); Vm.Display -= Show; };
+        AttachedToVisualTree += (_, _) => { Vm.PropertyChanged += ConnectionChanged; Vm.Display += Show; Runtime.Pointed += Mark; Vm.Attach(); };
+        DetachedFromVisualTree += (_, _) => { PinBox.Clear(); Vm.PropertyChanged -= ConnectionChanged; Runtime.Pointed -= Mark; Vm.Detach(); Vm.Display -= Show; };
+    }
+    private bool _wasAllowed;
+    private void ConnectionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Vm.Device) || _wasAllowed != Vm.Allowed)
+        {
+            _wasAllowed = Vm.Allowed;
+            PinBox.Clear();
+        }
+    }
+    private void ArmPin(object? sender, RoutedEventArgs e)
+    {
+        var pin = PinBox.Text;
+        PinBox.Clear();
+        if (Vm.Device == null || string.IsNullOrEmpty(pin)) { Vm.Status = "请先选择设备并输入密码。"; return; }
+        try { Runtime.ArmPin(Vm.Device, pin); }
+        catch (Exception ex) { Vm.Error(ex); }
+    }
+    private void CancelPin(object? sender, RoutedEventArgs e) => Runtime.CancelPin();
+    private async void SubmitPin(object? sender, RoutedEventArgs e)
+    {
+        var pin = PinBox.Text;
+        PinBox.Clear();
+        if (string.IsNullOrEmpty(pin)) { Vm.Status = "请先输入 PIN 或密码。"; return; }
+        await Vm.SubmitPin(pin);
     }
     private void Show(Frame? frame)
     {
@@ -31,7 +56,13 @@ public partial class AdbMcpView : UserControl
         else
         {
             using var stream = new MemoryStream(frame.Png, writable: false);
-            Screen.Source = new Bitmap(stream);
+            Bitmap bitmap;
+            try { bitmap = new Bitmap(stream); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+            {
+                throw new InvalidDataException("手机画面解码失败", ex);
+            }
+            Screen.Source = bitmap;
         }
         old?.Dispose();
     }

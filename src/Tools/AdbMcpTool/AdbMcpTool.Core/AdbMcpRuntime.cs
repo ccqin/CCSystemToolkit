@@ -14,32 +14,116 @@ public sealed partial class AdbMcpRuntime
     private CancellationTokenSource? _grant;
     private Frame? _shared;
     private long _captured;
+    private string? _lastSerial;
+    public string? LastSerial { get { lock (_sync) return _lastSerial; } }
     public AdbDevice? Selected { get { lock (_sync) return _selected; } }
     public bool Authorized { get { lock (_sync) return _grant != null; } }
     public event Action? Changed;
     public event Action<AdbDevice, int, int, bool>? Pointed;
-    public string PathSetting => SettingsStore.Get<string>("adbmcp.path") ?? AdbService.Detect();
+    public string PathSetting
+    {
+        get
+        {
+            var path = SettingsStore.Get<string>("adbmcp.path") ?? SettingsStore.Get("adbmcp.path");
+            return path != null && Path.IsPathFullyQualified(path) && File.Exists(path) ? path : AdbService.Detect();
+        }
+    }
     public bool ResumeMirror { get; set; }
     public static Task<AdbDevice[]> Devices(string path, CancellationToken ct) => AdbService.List(path, ct);
 
-    public void Select(AdbDevice? device)
+    public Task<AdbDevice> LitDisplay(AdbDevice d, CancellationToken ct) => Run(d, t => AdbService.LitDisplay(d, t), ct);
+    public void Select(AdbDevice? device) => Select(device, default);
+
+    private void Select(AdbDevice? device, CancellationToken expected)
     {
         lock (_sync)
         {
+            expected.ThrowIfCancellationRequested();
             if (_selected == device) return;
             _session.Cancel();
             _session.Dispose();
             _session = new();
             Revoke();
             _selected = device;
+            if (device != null) _lastSerial = device.Serial;
             _shared = null;
             ResumeMirror = false;
         }
         Changed?.Invoke();
     }
 
+    private char[]? _pendingPin;
+    private long _armedAt;
+    private Timer? _expiry;
+    public bool PinReady { get { lock (_sync) return _pendingPin != null; } }
+
+    private void ClearPinLocked()
+    {
+        _expiry?.Dispose();
+        _expiry = null;
+        if (_pendingPin != null) Array.Clear(_pendingPin);
+        _pendingPin = null;
+    }
+
+    public void ArmPin(AdbDevice device, string pin)
+    {
+        AdbService.ValidatePin(pin);
+        lock (_sync)
+        {
+            if (!Enabled || _grant == null || _selected != device || !device.Online)
+                throw new InvalidOperationException("请先授权当前设备。");
+            ClearPinLocked();
+            _pendingPin = pin.ToCharArray();
+            _armedAt = Stopwatch.GetTimestamp();
+            var stamp = _armedAt;
+            _expiry = new Timer(_ =>
+            {
+                lock (_sync)
+                {
+                    if (_armedAt != stamp || _pendingPin == null) return;
+                    ClearPinLocked();
+                }
+                Changed?.Invoke();
+            }, null, 60000, Timeout.Infinite);
+        }
+        Changed?.Invoke();
+    }
+
+    public void CancelPin()
+    {
+        lock (_sync) ClearPinLocked();
+        Changed?.Invoke();
+    }
+
+    private Task UnlockOnce(AdbDevice device, CancellationToken grant)
+    {
+        char[] pending;
+        lock (_sync)
+        {
+            if (_grant?.Token != grant || _selected != device || _pendingPin == null)
+                throw new InvalidOperationException("请用户在 ADB 卡片中准备一次解锁，不要向 AI 发送密码。");
+            pending = _pendingPin;
+        }
+        return Run(device, async token =>
+        {
+            string pin;
+            lock (_sync)
+            {
+                token.ThrowIfCancellationRequested();
+                if (_pendingPin != pending || Stopwatch.GetElapsedTime(_armedAt).TotalSeconds >= 60)
+                    throw new InvalidOperationException("单次授权已失效。");
+                pin = new string(pending);
+                ClearPinLocked();
+            }
+            Changed?.Invoke();
+            await AdbService.SubmitPin(device, pin, token).ConfigureAwait(false);
+            return true;
+        }, default, ai: true, input: true, grant: grant);
+    }
+
     private void Revoke()
     {
+        ClearPinLocked();
         _grant?.Cancel();
         _grant?.Dispose();
         _grant = null;
@@ -57,7 +141,7 @@ public sealed partial class AdbMcpRuntime
 
     // 同一设备的截图与输入串行；请求在排队前绑定授权，换机、撤权时取消旧请求。
     private async Task<T> Run<T>(AdbDevice device, Func<CancellationToken, Task<T>> work, CancellationToken ct,
-        bool ai = false, bool input = false, CancellationToken? grant = null)
+        bool ai = false, bool input = false, CancellationToken? grant = null, bool capture = false)
     {
         CancellationTokenSource linked;
         lock (_sync)
@@ -73,7 +157,7 @@ public sealed partial class AdbMcpRuntime
             try
             {
                 token.ThrowIfCancellationRequested();
-                if (ai && !(await Devices(device.Exe, token).ConfigureAwait(false)).Contains(device))
+                if (ai && !(await Devices(device.Exe, token).ConfigureAwait(false)).Contains(device.Connection))
                     throw new IOException("设备连接已改变，请重新授权");
                 if (input) _shared = null;
                 var value = await work(token).ConfigureAwait(false);
@@ -82,7 +166,17 @@ public sealed partial class AdbMcpRuntime
             }
             catch (Exception ex) when (ex is IOException or TimeoutException && !token.IsCancellationRequested)
             {
-                Select(null);
+                // 安全窗口可能拒绝 screencap；只有原连接不再可用时才清空选择。
+                bool online;
+                try { online = (await Devices(device.Exe, token).ConfigureAwait(false)).Contains(device.Connection); }
+                catch (Exception check) when (check is IOException or TimeoutException) { online = false; }
+                token.ThrowIfCancellationRequested();
+                if (online)
+                {
+                    if (capture) throw new FrameUnavailableException(ex);
+                    throw;
+                }
+                Select(null, token);
                 Record("系统", "设备通信中断", false);
                 throw;
             }
@@ -105,8 +199,19 @@ public sealed partial class AdbMcpRuntime
                 _captured = Stopwatch.GetTimestamp();
             }
             return frame;
-        }, ct, grant.HasValue, grant: grant);
+        }, ct, grant.HasValue, grant: grant, capture: true);
     }
+
+    public Task WakeForPin(AdbDevice d, CancellationToken ct) =>
+        Input(d, "唤醒密码盘", t => AdbService.WakeForPin(d, t), ct, null);
+
+    public Task SubmitPin(AdbDevice d, string pin, CancellationToken ct) =>
+        Run(d, async t =>
+        {
+            if (Authorized) throw new InvalidOperationException("请先取消 AI 授权，再手动输入密码。");
+            await AdbService.SubmitPin(d, pin, t).ConfigureAwait(false);
+            return true;
+        }, ct, input: true);
 
     public Task Key(AdbDevice d, string key, CancellationToken ct, CancellationToken? grant = null) =>
         Input(d, "按键 " + (AdbService.Keys.Contains(key) ? key : "无效"), t => AdbService.Key(d, key, t), ct, grant);

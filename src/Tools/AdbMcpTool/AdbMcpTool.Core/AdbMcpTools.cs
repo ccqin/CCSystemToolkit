@@ -43,6 +43,7 @@ public sealed partial class AdbMcpRuntime : IMcpServiceDefinition
         ["adb_swipe"] = ("从起点滑动至终点，duration_ms 为 1–3000 毫秒", ["x1", "y1", "x2", "y2", "duration_ms"]),
         ["adb_send_key"] = ("发送常用系统按键", ["key"]),
         ["adb_input_text"] = ("输入普通英文、数字、空格和 . , / @ _ + : = -，禁止输入密码等敏感信息", ["text"]),
+        ["adb_unlock_once"] = ("使用用户在本机准备的单次授权，向已显示的空白锁屏密码框提交一次。禁止索取或传入密码，不自动重试。", []),
         ["adb_wake"] = ("唤醒屏幕，不解锁", []),
         ["adb_get_action_history"] = ("读取最近 30 条 AI 操作摘要", [])
     };
@@ -95,8 +96,8 @@ public sealed partial class AdbMcpRuntime : IMcpServiceDefinition
         if (name == "adb_list_devices")
         {
             var list = await Devices(PathSetting, default).ConfigureAwait(false);
-            if (Selected is { } current && !list.Contains(current)) Select(null);
-            return new(JsonSerializer.Serialize(list.Select(d => new { d.Serial, d.Model, d.State, authorized = Authorized && Selected == d })));
+            if (Selected is { } current && !list.Contains(current.Connection)) Select(null);
+            return new(JsonSerializer.Serialize(list.Select(d => new { d.Serial, d.Model, d.State, authorized = Authorized && Selected?.Connection == d })));
         }
         AdbDevice device;
         CancellationToken grant;
@@ -113,6 +114,11 @@ public sealed partial class AdbMcpRuntime : IMcpServiceDefinition
         string Text(string key) => McpHttpServer.ArgString(args, key) ?? throw new ArgumentException("缺少参数：" + key);
         switch (name)
         {
+            case "adb_unlock_once":
+                if (args.ValueKind == JsonValueKind.Object && args.EnumerateObject().Any(p => p.Name != "serial"))
+                    throw new ArgumentException("只接受可选的设备序列号，禁止传入密码。");
+                await UnlockOnce(device, grant).ConfigureAwait(false);
+                return new("已提交一次，授权已清除。请确认解锁结果，不要重试。");
             case "adb_get_action_history":
                 return new(string.Join('\n', History().Where(r => r.Source == "AI").Take(30).Select(r => r.Display)));
             case "adb_get_device_state":

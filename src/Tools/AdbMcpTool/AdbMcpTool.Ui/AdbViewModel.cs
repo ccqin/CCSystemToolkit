@@ -13,6 +13,8 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     private static readonly AdbMcpRuntime Runtime = AdbMcpRuntime.Instance;
     private CancellationTokenSource? _page, _mirror;
     private bool _loading;
+    private int _scanVersion;
+    private string? _appliedPath;
     private readonly SemaphoreSlim _wake = new(0, 1);
     internal event Action<Frame?>? Display;
     [ObservableProperty] private string pathText = Runtime.PathSetting;
@@ -21,14 +23,17 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     [ObservableProperty] private string status = "正在查找设备…";
     [ObservableProperty] private string metrics = "";
     [ObservableProperty] private bool running;
+    [ObservableProperty] private string mirrorHint = "选择在线设备后开始镜像";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGrant))] private bool pinBusy;
     [ObservableProperty] private bool hasFrame;
     [ObservableProperty] private string filter = "全部";
     [ObservableProperty] private AdbRecord[] records = [];
     public string[] Sources { get; } = ["全部", "AI", "手动", "系统"];
+    public bool PinReady => Runtime.PinReady;
     public bool Allowed => Runtime.Authorized;
     public bool Enabled => Runtime.Enabled;
     public bool Online => Device?.Online == true && Device == Runtime.Selected;
-    public bool CanGrant => Online && Enabled;
+    public bool CanGrant => Online && Enabled && !PinBusy;
     partial void OnFilterChanged(string value) => Reload();
     private void Reload() => Records = Runtime.History().Where(r => Filter == "全部" || r.Source == Filter).ToArray();
     [RelayCommand] private void Clear() => Runtime.Clear();
@@ -39,7 +44,22 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
         Runtime.Changed += Changed;
         Runtime.StateChanged += Changed;
         Reload();
-        _ = Refresh();
+        _ = WatchDevices(_page.Token);
+    }
+    private async Task WatchDevices(CancellationToken ct)
+    {
+        try
+        {
+            await Refresh();
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(2000, ct);
+                // 镜像本身会检测掉线。只轮询已应用的路径，不执行用户正在编辑的路径。
+                if (!Running && !RefreshCommand.IsRunning && _appliedPath != null)
+                    await Scan(_appliedPath, ct, automatic: true);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
     internal void Detach()
     {
@@ -53,7 +73,13 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     private void Changed() => Dispatcher.UIThread.Post(() =>
     {
         if (_page == null) return;
-        if (Runtime.Selected == null && Device != null) { Device = null; Status = "设备通信中断，请刷新设备"; }
+        if (Runtime.Selected == null && Device != null)
+        {
+            ++_scanVersion;
+            Pause();
+            SetDevices([], null);
+            Status = "原连接已断开，正在重新检测设备…";
+        }
         NotifyConnection();
         Reload();
         if (Running && _wake.CurrentCount == 0) _wake.Release();
@@ -62,56 +88,97 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
     {
         OnPropertyChanged(nameof(Online));
         OnPropertyChanged(nameof(CanGrant));
+        OnPropertyChanged(nameof(PinReady));
         OnPropertyChanged(nameof(Allowed));
         OnPropertyChanged(nameof(Enabled));
     }
     partial void OnDeviceChanged(AdbDevice? value)
     {
         if (_loading) return;
+        ++_scanVersion;
         Stop();
         Runtime.Select(value);
         Status = value?.Status ?? "请选择设备";
         NotifyConnection();
         if (value != null) Runtime.Record("系统", value.Status);
     }
-    [RelayCommand]
-    private async Task Refresh()
+    private void SetDevices(AdbDevice[] list, AdbDevice? chosen)
     {
-        if (_page == null) return;
-        var ct = _page.Token;
-        var path = PathText.Trim().Trim('"');
+        _loading = true;
+        try { Devices = list; Device = chosen; }
+        finally { _loading = false; }
+    }
+
+    [RelayCommand]
+    private Task Refresh() => _page == null ? Task.CompletedTask :
+        Scan(PathText.Trim().Trim('"'), _page.Token, automatic: false);
+
+    private async Task Scan(string path, CancellationToken ct, bool automatic)
+    {
+        var version = ++_scanVersion;
+        var before = Runtime.Selected;
+        if (!automatic && _appliedPath != path) _appliedPath = null;
         try
         {
             var list = await AdbMcpRuntime.Devices(path, ct);
-            if (ct.IsCancellationRequested) return;
-            if (path != Runtime.PathSetting) SettingsStore.Set("adbmcp.path", path);
+            if (ct.IsCancellationRequested || version != _scanVersion) return;
+            _appliedPath = path;
+            if (before != Runtime.Selected || (automatic && Running)) return;
+            if (!automatic && path != Runtime.PathSetting) SettingsStore.Set<string>("adbmcp.path", path);
             var previous = Runtime.Selected;
-            var chosen = list.FirstOrDefault(d => d == previous) ?? (previous == null && list.Length == 1 ? list[0] : null);
+            if (previous?.Display != null)
+            {
+                var index = Array.IndexOf(list, previous.Connection);
+                if (index >= 0) list[index] = previous;
+            }
+            // 同序列号的新连接只恢复选择，不复用旧 transport、屏幕、镜像或 AI 授权。
+            var chosen = list.FirstOrDefault(d => d == previous);
+            var last = Runtime.LastSerial;
+            if (chosen == null && list.Length == 1 && (last == null || list[0].Serial == last)) chosen = list[0];
+            if (automatic && chosen == Device && list.SequenceEqual(Devices) &&
+                (list.Length > 0 || Status.StartsWith("暂未发现设备", StringComparison.Ordinal))) return;
             if (previous != chosen) Pause();
-            _loading = true;
-            Devices = list;
-            Device = chosen;
-            _loading = false;
+            SetDevices(list, chosen);
             Runtime.Select(chosen);
             NotifyConnection();
-            Status = chosen?.Status ?? (list.Length == 0 ? "未发现设备，请连接手机并启用 USB 调试" : "请选择要操作的设备");
+            Status = chosen?.Status ?? (list.Length == 0 ? "暂未发现设备，正在自动检测，请确认 USB 调试已启用" : $"发现 {list.Length} 台设备，请在下拉框中选择");
             if (previous != chosen) Runtime.Record("系统", Status);
             if (Runtime.ResumeMirror && !Running) Start();
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            if (version != _scanVersion || before != Runtime.Selected) return;
+            Pause();
             Runtime.Select(null);
-            Device = null;
-            Devices = [];
-            Error(ex);
+            SetDevices([], null);
+            NotifyConnection();
+            if (automatic) Status = "设备检测失败，正在重试：" + ex.Message;
+            else Error(ex);
         }
         catch (Exception) when (ct.IsCancellationRequested) { }
     }
+
+    [RelayCommand] private Task UseLitDisplay() => Perform(async (d, ct) =>
+    {
+        var target = await Runtime.LitDisplay(d, ct);
+        if (ct.IsCancellationRequested || Device != d || Runtime.Selected != d) return;
+        if (target != d)
+        {
+            Pause();
+            ++_scanVersion;
+            SetDevices(Devices.Select(item => item == d ? target : item).ToArray(), target);
+            Runtime.Select(target);
+            NotifyConnection();
+        }
+        Start();
+        Status = $"镜像中 · 屏幕 {target.Display!.Id} · {target.Display.Width} × {target.Display.Height}";
+    });
 
     [RelayCommand] private void Start()
     {
         if (!Online || Running || _page == null) return;
         Runtime.ResumeMirror = Running = true;
+        MirrorHint = "正在获取画面…";
         Status = "镜像中";
         _mirror = CancellationTokenSource.CreateLinkedTokenSource(_page.Token);
         _ = Mirror(Device!, _mirror.Token);
@@ -127,6 +194,7 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
         _mirror?.Cancel();
         _mirror?.Dispose();
         _mirror = null;
+        MirrorHint = "选择在线设备后开始镜像";
         Running = HasFrame = false;
         Metrics = "";
         Display?.Invoke(null);
@@ -138,9 +206,24 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
             var clock = Stopwatch.StartNew();
             while (!ct.IsCancellationRequested)
             {
-                var frame = await Runtime.Capture(d, ct);
-                ct.ThrowIfCancellationRequested();
-                Display?.Invoke(frame);
+                Frame frame;
+                try
+                {
+                    frame = await Runtime.Capture(d, ct);
+                    ct.ThrowIfCancellationRequested();
+                    Display?.Invoke(frame);
+                }
+                catch (Exception ex) when (ex is FrameUnavailableException or InvalidDataException)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (HasFrame) Display?.Invoke(null);
+                    HasFrame = false;
+                    Metrics = "等待画面";
+                    MirrorHint = "设备在线，暂时无法截图\n可能是锁屏保护，正在自动重试…";
+                    await _wake.WaitAsync(1200, ct);
+                    clock.Restart();
+                    continue;
+                }
                 HasFrame = true;
                 Metrics = $"{frame.Width} × {frame.Height}   {1 / Math.Max(0.001, clock.Elapsed.TotalSeconds):F1} FPS";
                 clock.Restart();
@@ -148,6 +231,27 @@ public sealed partial class AdbViewModel(IToolHost host) : ObservableObject
             }
         }
         catch (Exception ex) { if (!ct.IsCancellationRequested) { Stop(); Error(ex); } }
+    }
+    [RelayCommand] private Task WakeForPin() => Perform(async (d, ct) =>
+    {
+        await Runtime.WakeForPin(d, ct);
+        if (Device == d) Status = "已唤醒并上滑，请确认手机显示空白密码框。";
+    });
+    internal async Task SubmitPin(string pin)
+    {
+        if (PinBusy) return;
+        PinBusy = true;
+        try
+        {
+            await Perform(async (d, ct) =>
+            {
+                await Runtime.SubmitPin(d, pin, ct);
+                if (Device != d || ct.IsCancellationRequested) return;
+                Status = "已发送一次，请在手机上确认解锁结果。";
+                if (Running && _wake.CurrentCount == 0) _wake.Release();
+            });
+        }
+        finally { PinBusy = false; }
     }
     internal void Error(Exception ex)
     {

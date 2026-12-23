@@ -292,6 +292,7 @@ public partial class MainViewModel : ObservableObject, IToolHost
     {
         [ToolGroup.System] = ("🛠", "系统管理"),
         [ToolGroup.Dev] = ("💻", "开发工具"),
+        [ToolGroup.Ai] = ("🤖", "AI 工具"),
         [ToolGroup.Mcp] = ("🔌", "MCP 服务"),
     };
 

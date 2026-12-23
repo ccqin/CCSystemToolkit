@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AiImageTool.Ui.StudioView" DragDrop.AllowDrop="True">
+  <UserControl.Styles>
+    <Style Selector="ComboBox"><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
+    <Style Selector="Button.small"><Setter Property="Padding" Value="9,5"/></Style>
+  </UserControl.Styles>
+  <Grid Margin="18,12" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="参数" Click="ToggleLeft" AutomationProperties.AutomationId="btn-ai-left" AutomationProperties.Name="折叠生成参数"/>
+        <Button Content="历史" Click="ToggleRight" AutomationProperties.AutomationId="btn-ai-right" AutomationProperties.Name="折叠历史作品"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Text="{Binding Model}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.75"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <Button Content="提示词库" Click="ShowTemplates" AutomationProperties.AutomationId="btn-ai-templates" AutomationProperties.Name="打开提示词管理器"/>
+        <Button Content="任务队列" Click="ShowQueue" AutomationProperties.AutomationId="btn-ai-queue" AutomationProperties.Name="打开任务队列"/>
+        <Button Content="调用日志" Click="ShowLog" AutomationProperties.AutomationId="btn-ai-log" AutomationProperties.Name="调用日志"/>
+        <Button Content="输出目录" ToolTip.Tip="{Binding Folder}" Click="OpenFolder" AutomationProperties.AutomationId="btn-ai-folder" AutomationProperties.Name="打开输出目录"/>
+        <Button Content="更改目录" Click="ChooseFolder" IsEnabled="{Binding !Busy}" AutomationProperties.AutomationId="btn-ai-choosefolder" AutomationProperties.Name="更改输出目录"/>
+        <Button Content="⚙ API 设置" Click="Settings" IsEnabled="{Binding !Busy}" AutomationProperties.AutomationId="btn-ai-settings" AutomationProperties.Name="API 设置"/>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="Layout" ColumnDefinitions="260,8,*,8,230">
+      <Border Classes="card" x:Name="Left" Padding="14" IsEnabled="{Binding !Busy}">
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="0,0,5,0">
+            <TextBlock Classes="sectionTitle" Text="生成参数"/>
+            <TextBlock Text="API 站点"/>
+            <ComboBox ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite, Mode=TwoWay}" PlaceholderText="请先配置站点" AutomationProperties.AutomationId="combo-ai-site" AutomationProperties.Name="选择站点">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="绘图模型"/>
+            <ComboBox ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding Model, Mode=TwoWay}" ToolTip.Tip="{Binding Model}" AutomationProperties.AutomationId="combo-ai-model" AutomationProperties.Name="绘图模型"/>
+            <CheckBox Content="双模型对比（调用两次）" IsChecked="{Binding Compare, Mode=TwoWay}" IsEnabled="{Binding CanCompare}" AutomationProperties.AutomationId="chk-ai-compare" AutomationProperties.Name="双模型对比"/>
+            <ComboBox IsVisible="{Binding Compare}" ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding SecondModel, Mode=TwoWay}" PlaceholderText="第二个模型" AutomationProperties.AutomationId="combo-ai-secondmodel" AutomationProperties.Name="第二个绘图模型"/>
+            <Grid ColumnDefinitions="*,72" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+              <TextBlock Text="尺寸"/><TextBlock Grid.Column="1" Text="数量"/>
+              <ComboBox Grid.Row="1" ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-size" AutomationProperties.Name="图片尺寸"/>
+              <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Counts}" SelectedItem="{Binding Count, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-count" AutomationProperties.Name="生成数量"/>
+            </Grid>
+            <TextBox IsVisible="{Binding Custom}" Text="{Binding Dimensions}" PlaceholderText="宽x高" AutomationProperties.AutomationId="input-ai-size" AutomationProperties.Name="自定义尺寸"/>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+              <TextBlock Text="质量"/><TextBlock Grid.Column="1" Text="格式"/>
+              <ComboBox Grid.Row="1" ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-quality" AutomationProperties.Name="图片质量"/>
+              <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Formats}" SelectedItem="{Binding Format, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-format" AutomationProperties.Name="输出格式"/>
+            </Grid>
+            <TextBlock Text="背景"/>
+            <ComboBox ItemsSource="{Binding Backgrounds}" SelectedItem="{Binding Background, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-bg" AutomationProperties.Name="背景"/>
+            <TextBlock Text="参考图 · 拖入或粘贴" FontWeight="SemiBold" Margin="0,5,0,0"/>
+            <WrapPanel x:Name="Refs"/>
+            <WrapPanel>
+              <Button Classes="small" Content="＋ 添加" Click="AddRefs" AutomationProperties.AutomationId="btn-ai-ref" AutomationProperties.Name="添加参考图"/>
+              <Button Classes="small" Content="粘贴" Click="Paste" AutomationProperties.AutomationId="btn-ai-paste" AutomationProperties.Name="粘贴图片"/>
+              <Button Classes="small" Content="清空" Click="ClearRefs" AutomationProperties.AutomationId="btn-ai-clear" AutomationProperties.Name="清空参考图"/>
+            </WrapPanel>
+            <CheckBox Content="在本地记录提示词" IsChecked="{Binding Remember}" AutomationProperties.AutomationId="chk-ai-remember" AutomationProperties.Name="记录提示词"/>
+            <TextBlock Text="图片自动保存。带参考图时使用编辑接口，生成时会上传所选图片。" Opacity="0.65" TextWrapping="Wrap" FontSize="12"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+      <GridSplitter Grid.Column="1" x:Name="LeftSplit" ResizeDirection="Columns"/>
+      <Grid Grid.Column="2" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="8" MinWidth="340">
+        <Border Classes="card" Padding="0" ClipToBounds="True" BorderBrush="{DynamicResource ButtonBackground}" BorderThickness="2">
+          <Grid>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" IsVisible="{Binding EmptyPreview}">
+              <TextBlock FontSize="40" Text="🎨" HorizontalAlignment="Center"/>
+              <TextBlock Text="输入提示词，开始创作" Opacity="0.7"/>
+            </StackPanel>
+            <Grid x:Name="CanvasArea" Background="Transparent" ClipToBounds="True" DoubleTapped="Enlarge">
+              <Image x:Name="Picture" Source="{Binding Preview}" Stretch="Uniform"/>
+            </Grid>
+            <Border Background="#99000000" IsVisible="{Binding Busy}">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <TextBlock Foreground="White" Text="正在生成图片…" HorizontalAlignment="Center"/>
+                <ProgressBar IsIndeterminate="{Binding Busy}" Width="190"/>
+                <TextBlock Foreground="White" Text="{Binding Elapsed}" HorizontalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+        <WrapPanel Grid.Row="1">
+          <Button Classes="small" Content="适应" Click="Fit" AutomationProperties.AutomationId="btn-ai-fit" AutomationProperties.Name="适应窗口"/>
+          <Button Classes="small" Content="100%" Click="Actual" AutomationProperties.AutomationId="btn-ai-actual" AutomationProperties.Name="实际大小"/>
+          <Button Classes="small" Content="复制" Click="CopyImage" AutomationProperties.AutomationId="btn-ai-copy" AutomationProperties.Name="复制图片"/>
+          <Button Classes="small" Content="另存为" Click="SaveAs" AutomationProperties.AutomationId="btn-ai-saveas" AutomationProperties.Name="图片另存为"/>
+          <Button Classes="small" Content="用作参考" Click="UseRef" IsEnabled="{Binding !Busy}" AutomationProperties.AutomationId="btn-ai-useref" AutomationProperties.Name="用作参考图"/>
+          <TextBlock Text="{Binding PreviewInfo}" VerticalAlignment="Center" Margin="8,0" FontSize="12"/>
+        </WrapPanel>
+        <TextBox Grid.Row="2" Text="{Binding Prompt}" AcceptsReturn="True" TextWrapping="Wrap" Height="108" PlaceholderText="描述希望生成的画面、风格和细节…" AutomationProperties.AutomationId="input-ai-prompt" AutomationProperties.Name="提示词"/>
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+          <ComboBox x:Name="Templates" PlaceholderText="提示词模板" AutomationProperties.AutomationId="combo-ai-template" AutomationProperties.Name="提示词模板"/>
+          <Button Grid.Column="1" Content="存为模板" Click="SaveTemplate" AutomationProperties.AutomationId="btn-ai-template" AutomationProperties.Name="存为模板"/>
+          <Button Grid.Column="2" Classes="accent" Content="{Binding GenerateLabel}" IsVisible="{Binding !Busy}" Click="Generate" AutomationProperties.AutomationId="btn-ai-generate" AutomationProperties.Name="生成图片"/>
+          <Button Grid.Column="2" Content="取消生成" IsVisible="{Binding Busy}" Command="{Binding CancelCommand}" AutomationProperties.AutomationId="btn-ai-cancel" AutomationProperties.Name="取消生成"/>
+        </Grid>
+      </Grid>
+      <GridSplitter Grid.Column="3" x:Name="RightSplit" ResizeDirection="Columns"/>
+      <Border Grid.Column="4" Classes="card" x:Name="Right" Padding="12">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto" RowSpacing="7">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="sectionTitle" Text="历史作品" VerticalAlignment="Center"/>
+            <CheckBox Grid.Column="1" Content="收藏" IsChecked="{Binding Favorites}" AutomationProperties.AutomationId="chk-ai-favorites" AutomationProperties.Name="仅收藏"/>
+          </Grid>
+          <TextBox Grid.Row="1" Text="{Binding Filter}" PlaceholderText="搜索提示词、模型、日期" AutomationProperties.AutomationId="input-ai-history" AutomationProperties.Name="搜索历史"/>
+          <ListBox Grid.Row="2" x:Name="HistoryList" ItemsSource="{Binding Visible}" SelectionMode="Multiple" SelectedItem="{Binding Current, Mode=OneWay}" SelectionChanged="HistorySelectionChanged" AutomationProperties.AutomationId="list-ai-history" AutomationProperties.Name="历史作品">
+            <ListBox.ItemTemplate><DataTemplate>
+              <StackPanel Spacing="4" ToolTip.Tip="{Binding Details}">
+                <Image Height="96" Stretch="Uniform" Loaded="LoadThumb" Unloaded="ReleaseThumb"/>
+                <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+          <WrapPanel Grid.Row="3">
+            <Button Classes="small" Content="全选" Click="SelectAllHistory" AutomationProperties.AutomationId="btn-ai-selectall" AutomationProperties.Name="全选历史作品"/>
+            <Button Classes="small" Content="对比查看" Click="CompareSelected" AutomationProperties.AutomationId="btn-ai-compare" AutomationProperties.Name="对比查看作品"/>
+            <Button Classes="small" Content="批量收藏" Click="BatchFavorite" AutomationProperties.AutomationId="btn-ai-batchstar" AutomationProperties.Name="批量收藏作品"/>
+          </WrapPanel>
+          <WrapPanel Grid.Row="4">
+            <Button Classes="small" Content="恢复参数" Command="{Binding RestoreCommand}" IsEnabled="{Binding !Busy}" AutomationProperties.AutomationId="btn-ai-restore" AutomationProperties.Name="恢复参数"/>
+            <Button Classes="small" Content="★ 收藏切换" Command="{Binding FavoriteCommand}" AutomationProperties.AutomationId="btn-ai-star" AutomationProperties.Name="切换收藏"/>
+          </WrapPanel>
+          <WrapPanel Grid.Row="5">
+            <Button Classes="small" Content="删除记录" Click="Delete" AutomationProperties.AutomationId="btn-ai-delete" AutomationProperties.Name="删除记录"/>
+            <Button Classes="small" Content="同时删图" Click="DeleteFile" AutomationProperties.AutomationId="btn-ai-deletefile" AutomationProperties.Name="同时删除原图"/>
+          </WrapPanel>
+        </Grid>
+      </Border>
+    </Grid>
+    <SelectableTextBlock Grid.Row="2" Text="{Binding Status}" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding Status}" AutomationProperties.AutomationId="tb-ai-status" AutomationProperties.Name="绘图状态"/>
+  </Grid>
+</UserControl>

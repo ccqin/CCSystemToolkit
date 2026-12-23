@@ -12,6 +12,9 @@ public enum ToolGroup
     /// <summary>开发工具。</summary>
     Dev,
 
+    /// <summary>AI 工具。</summary>
+    Ai,
+
     /// <summary>MCP 服务：给 AI 客户端提供 MCP 能力的工具。</summary>
     Mcp,
 }

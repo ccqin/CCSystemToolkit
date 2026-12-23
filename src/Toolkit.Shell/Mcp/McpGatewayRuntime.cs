@@ -22,6 +22,7 @@ public sealed class McpGatewayRuntime
             + "serial_* / open·close·send·read_serial_* 等属于串口能力（先 open_serial_port 打开串口）；"
             + "transfer_* / list_transfer_sites 等属于文件传输能力（FTP/SFTP/SCP）。"
             + "某能力的工具不在清单中时，说明该能力被停用或对应服务未就绪，请提示用户在工具集顶栏「MCP 服务」中启用。"
+            + "adb_* 操作卡片中已明确授权的 Android 设备，adb_screenshot 返回 PNG。"
             + "所有操作都会实时显示在工具集的对应卡片中。";
 
         protected override JsonArray BuildTools()
@@ -43,14 +44,14 @@ public sealed class McpGatewayRuntime
             return tools;
         }
 
-        protected override string ExecuteTool(string name, JsonElement args)
+        protected override McpToolResult ExecuteTool(string name, JsonElement args)
         {
             // 按"谁声明谁执行"分发：遍历启用能力，声明该工具的执行
             foreach (var service in McpServiceRegistry.All)
             {
                 if (!service.Enabled) continue;
                 if (service.BuildTools().Any(t => t?["name"]?.GetValue<string>() == name))
-                    return service.ExecuteTool(name, args);
+                    return service.ExecuteResult(name, args);
             }
             throw new InvalidOperationException($"未知工具：{name}（可能对应能力已停用，请在工具集「MCP 服务」中启用）");
         }

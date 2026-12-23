@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AiImageTool.Ui.CompareWindow" Title="AI 绘图 · 双模型对比" WindowStartupLocation="CenterOwner"
+        Width="1060" Height="760" MinWidth="760" MinHeight="560">
+  <Grid Margin="18" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+      <TextBlock x:Name="LeftTitle" FontWeight="SemiBold"/>
+      <TextBlock Grid.Column="1" x:Name="RightTitle" FontWeight="SemiBold"/>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="10">
+      <Border Classes="card" Padding="8"><Image x:Name="LeftImage" Stretch="Uniform"/></Border>
+      <Border Grid.Column="1" Classes="card" Padding="8"><Image x:Name="RightImage" Stretch="Uniform"/></Border>
+    </Grid>
+    <SelectableTextBlock Grid.Row="2" x:Name="Prompt" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <TextBlock x:Name="Info" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="关闭" Click="Dismiss" AutomationProperties.AutomationId="btn-ai-closecompare" AutomationProperties.Name="关闭双模型对比"/>
+    </Grid>
+  </Grid>
+</Window>

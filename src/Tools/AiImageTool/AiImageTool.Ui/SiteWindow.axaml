@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AiImageTool.Ui.SiteWindow" Title="AI 绘图 · API 设置" WindowStartupLocation="CenterOwner"
+        Width="880" Height="700" MinWidth="790" MinHeight="580">
+  <Grid Margin="22" ColumnDefinitions="165,*" ColumnSpacing="20" RowDefinitions="*,Auto" RowSpacing="12">
+    <Grid x:Name="SitesPane" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+      <TextBlock Text="API 站点" Classes="sectionTitle"/>
+      <ListBox Grid.Row="1" x:Name="Sites" AutomationProperties.AutomationId="list-ai-sites" AutomationProperties.Name="API 站点"/>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+        <Button Content="＋ 新增" Click="Add" AutomationProperties.AutomationId="btn-ai-addsite" AutomationProperties.Name="新增站点"/>
+        <Button Content="删除" Click="Delete" AutomationProperties.AutomationId="btn-ai-delsite" AutomationProperties.Name="删除站点"/>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" RowSpacing="9">
+      <Grid x:Name="Fields" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="95,*,76,136" RowSpacing="8">
+        <TextBlock Text="站点名称" VerticalAlignment="Center"/>
+        <TextBox Grid.Column="1" x:Name="SiteName" AutomationProperties.AutomationId="input-ai-site" AutomationProperties.Name="站点名称"/>
+        <TextBlock Grid.Column="2" Text="超时(秒)" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <NumericUpDown Grid.Column="3" x:Name="Seconds" Minimum="10" Maximum="1800" Increment="10" Value="300" AutomationProperties.AutomationId="input-ai-timeout" AutomationProperties.Name="请求超时秒数"/>
+        <TextBlock Grid.Row="1" Text="Base URL" VerticalAlignment="Center"/>
+        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="Address" PlaceholderText="https://api.example.com/v1" AutomationProperties.AutomationId="input-ai-url" AutomationProperties.Name="API 地址"/>
+        <TextBlock Grid.Row="2" Text="API Key" VerticalAlignment="Center"/>
+        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="Secret" PasswordChar="●" PlaceholderText="使用 Windows 当前账户加密保存" AutomationProperties.AutomationId="input-ai-key" AutomationProperties.Name="API 密钥"/>
+      </Grid>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="Check" Classes="accent" Content="测试连接并获取模型" Click="Discover" AutomationProperties.AutomationId="btn-ai-check" AutomationProperties.Name="测试连接并获取模型"/>
+        <Button x:Name="Refresh" Content="刷新模型" Click="Discover" AutomationProperties.AutomationId="btn-ai-refresh" AutomationProperties.Name="刷新模型"/>
+        <Button Content="调用日志" Click="ShowLog" AutomationProperties.AutomationId="btn-ai-sitelog" AutomationProperties.Name="调用日志"/>
+        <Button x:Name="Stop" Content="取消请求" IsVisible="False" Click="Cancel" AutomationProperties.AutomationId="btn-ai-stoptest" AutomationProperties.Name="取消请求"/>
+      </StackPanel>
+      <SelectableTextBlock Grid.Row="2" x:Name="Message" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="tb-ai-result" AutomationProperties.Name="接口状态"/>
+      <TextBlock Grid.Row="3" x:Name="Summary" FontWeight="SemiBold"/>
+      <Grid Grid.Row="4" x:Name="FilterPane" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <TextBox x:Name="Search" PlaceholderText="搜索或输入模型 ID" AutomationProperties.AutomationId="input-ai-filter" AutomationProperties.Name="搜索或输入模型 ID"/>
+        <Button Grid.Column="1" Content="手动添加" Click="Manual" AutomationProperties.AutomationId="btn-ai-manual" AutomationProperties.Name="手动添加模型"/>
+        <CheckBox Grid.Column="2" x:Name="OnlyImages" Content="仅绘图模型" IsChecked="True" AutomationProperties.AutomationId="chk-ai-images" AutomationProperties.Name="仅绘图模型"/>
+      </Grid>
+      <TextBlock Grid.Row="5" Text="勾选启用 · 绘图能力按名称推测，模型列表不代表可以生成。" Opacity="0.7"/>
+      <ListBox Grid.Row="7" x:Name="Models" AutomationProperties.AutomationId="list-ai-models" AutomationProperties.Name="站点模型">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+              <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay}" AutomationProperties.AutomationId="chk-ai-usemodel" AutomationProperties.Name="{Binding Id}">
+                <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}"/>
+              </CheckBox>
+              <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" FontSize="12"/>
+              <Button Grid.Column="2" Content="{Binding Star}" Click="MakeDefault" AutomationProperties.AutomationId="btn-ai-default" AutomationProperties.Name="设为默认模型"/>
+              <Button Grid.Column="3" Content="测试生成" Click="Test" AutomationProperties.AutomationId="btn-ai-testimage" AutomationProperties.Name="测试生成"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Row="8" Text="连接测试只请求 GET /models。测试生成会调用付费接口，确认后才发送。" Opacity="0.7" TextWrapping="Wrap"/>
+    </Grid>
+    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button Content="关闭" Click="Dismiss" AutomationProperties.AutomationId="btn-ai-dismiss" AutomationProperties.Name="关闭设置"/>
+      <Button x:Name="Commit" Classes="accent" Content="保存站点" Click="Save" AutomationProperties.AutomationId="btn-ai-savesite" AutomationProperties.Name="保存站点"/>
+    </StackPanel>
+  </Grid>
+</Window>

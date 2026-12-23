@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- GBK 等中文编码（CodePagesEncodingProvider；大量国产设备 telnet 是 GBK）：
+       .NET 10 已内置，无需引用 System.Text.Encoding.CodePages 包 -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Toolkit.Shell\Toolkit.Shell.csproj" />
+  </ItemGroup>
+
+</Project>

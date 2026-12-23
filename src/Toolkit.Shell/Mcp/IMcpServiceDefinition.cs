@@ -39,6 +39,8 @@ public interface IMcpServiceDefinition
     /// </summary>
     string ExecuteTool(string name, JsonElement args);
 
+    McpToolResult ExecuteResult(string name, JsonElement args) => new(ExecuteTool(name, args));
+
     /// <summary>工具执行完成的通知（写监控日志用；result 截断过、密码等敏感参数应在日志里脱敏）。</summary>
     void OnToolCalled(string name, JsonElement args, string result, bool isError);
 }

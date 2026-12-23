@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AdbMcpTool.Ui.AdbMcpView">
+  <UserControl.Styles>
+    <Style Selector="Button.key"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
+  </UserControl.Styles>
+  <Grid Margin="16" ColumnDefinitions="*,1.2*" ColumnSpacing="16">
+    <Grid x:Name="MirrorPane" RowDefinitions="*,Auto" RowSpacing="8">
+      <Border Background="#101318" CornerRadius="10" ClipToBounds="True">
+        <Grid x:Name="Surface" Background="Transparent" PointerPressed="Press" PointerReleased="Release" PointerCaptureLost="Lost" DoubleTapped="Zoom"
+              AutomationProperties.AutomationId="img-adb" AutomationProperties.Name="手机镜像">
+          <Image x:Name="Screen" Stretch="Uniform" IsHitTestVisible="False"/>
+          <TextBlock Text="选择在线设备后开始镜像" Foreground="#DAE1EB" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasFrame}"/>
+          <Canvas IsHitTestVisible="False"><Ellipse x:Name="Marker" Width="28" Height="28" Stroke="White" StrokeThickness="2" IsVisible="False"/></Canvas>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <TextBlock Text="左键点击或拖动 · 右键返回 · 双击黑边放大" FontSize="12" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="1" Text="{Binding Metrics}" FontSize="12"/>
+      </Grid>
+    </Grid>
+    <ScrollViewer Grid.Column="1" x:Name="Panel" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10" Margin="0,0,8,0">
+        <Border Classes="card"><StackPanel Spacing="8">
+          <TextBlock Classes="sectionTitle" Text="连接与镜像"/>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <TextBox Text="{Binding PathText}" PlaceholderText="选择 Android SDK 中的 adb.exe" AutomationProperties.AutomationId="input-adbpath" AutomationProperties.Name="ADB 路径"/>
+            <Button Grid.Column="1" Content="浏览…" Click="Browse" AutomationProperties.AutomationId="btn-adbbrowse" AutomationProperties.Name="浏览 ADB"/>
+            <Button Grid.Column="2" Content="刷新设备" Command="{Binding RefreshCommand}" AutomationProperties.AutomationId="btn-adbrefresh" AutomationProperties.Name="刷新设备并应用路径"/>
+          </Grid>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device, Mode=TwoWay}" PlaceholderText="请选择 Android 设备" AutomationProperties.AutomationId="combo-adbdevice" AutomationProperties.Name="当前手机">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding .}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.AutomationId="tb-adbstatus" AutomationProperties.Name="操作状态"/>
+          <WrapPanel IsEnabled="{Binding Online}">
+            <Button Content="开始镜像" Classes="accent" Command="{Binding StartCommand}" IsEnabled="{Binding !Running}" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adbstart" AutomationProperties.Name="开始镜像"/>
+            <Button Content="停止" Command="{Binding StopCommand}" IsEnabled="{Binding Running}" Margin="0,0,6,0" AutomationProperties.AutomationId="btn-adbstop" AutomationProperties.Name="停止镜像"/>
+            <Button Content="保存截图" Click="Save" AutomationProperties.AutomationId="btn-adbsave" AutomationProperties.Name="保存手机截图"/>
+          </WrapPanel>
+          <CheckBox IsChecked="{Binding Allowed, Mode=OneWay}" Click="Grant" IsEnabled="{Binding CanGrant}" Content="允许已接入网关的 AI 查看和操作此设备（本次连接）" AutomationProperties.AutomationId="chk-adbgrant" AutomationProperties.Name="授权 AI 控制当前设备"/>
+          <TextBlock IsVisible="{Binding !Enabled}" Text="如需 AI 操作，请先在顶栏 MCP 服务中启用 ADB。" FontSize="12" Opacity="0.75"/>
+        </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="8" IsEnabled="{Binding Online}">
+          <TextBlock Classes="sectionTitle" Text="快捷操作"/>
+          <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+            <Button Classes="key" Content="返回" Command="{Binding KeyCommand}" CommandParameter="BACK" AutomationProperties.AutomationId="btn-adbback" AutomationProperties.Name="返回"/>
+            <Button Grid.Column="1" Classes="key" Content="主页" Command="{Binding KeyCommand}" CommandParameter="HOME" AutomationProperties.AutomationId="btn-adbhome" AutomationProperties.Name="主页"/>
+            <Button Grid.Column="2" Classes="key" Content="最近任务" Command="{Binding KeyCommand}" CommandParameter="APP_SWITCH" AutomationProperties.AutomationId="btn-adbrecent" AutomationProperties.Name="最近任务"/>
+            <Button Grid.Column="3" Classes="key" Content="电源" Command="{Binding KeyCommand}" CommandParameter="POWER" AutomationProperties.AutomationId="btn-adbpower" AutomationProperties.Name="电源"/>
+            <Button Grid.Row="1" Classes="key" Content="音量 +" Command="{Binding KeyCommand}" CommandParameter="VOLUME_UP" AutomationProperties.AutomationId="btn-adbup" AutomationProperties.Name="增大音量"/>
+            <Button Grid.Row="1" Grid.Column="1" Classes="key" Content="音量 −" Command="{Binding KeyCommand}" CommandParameter="VOLUME_DOWN" AutomationProperties.AutomationId="btn-adbdown" AutomationProperties.Name="降低音量"/>
+            <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Classes="key" Content="唤醒屏幕" Command="{Binding KeyCommand}" CommandParameter="WAKEUP" AutomationProperties.AutomationId="btn-adbwake" AutomationProperties.Name="唤醒屏幕"/>
+          </Grid>
+        </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Classes="sectionTitle" Text="操作记录" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Sources}" SelectedItem="{Binding Filter}" AutomationProperties.AutomationId="combo-adbfilter" AutomationProperties.Name="记录来源"/>
+            <Button Grid.Column="2" Content="清空" Command="{Binding ClearCommand}" AutomationProperties.AutomationId="btn-adbclear" AutomationProperties.Name="清空所有操作记录"/>
+          </Grid>
+          <ListBox Height="180" ItemsSource="{Binding Records}" AutomationProperties.AutomationId="list-adbrecords" AutomationProperties.Name="手机操作记录">
+            <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" TextWrapping="Wrap" FontSize="13"/></DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel></Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

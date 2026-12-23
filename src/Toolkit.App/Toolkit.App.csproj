@@ -48,7 +48,9 @@
     <ProjectReference Include="..\Tools\SerialMcpTool\SerialMcpTool.Ui\SerialMcpTool.Ui.csproj" />
     <ProjectReference Include="..\Tools\FileTransferTool\FileTransferTool.Ui\FileTransferTool.Ui.csproj" />
     <ProjectReference Include="..\Tools\TelnetMcpTool\TelnetMcpTool.Ui\TelnetMcpTool.Ui.csproj" />
+    <ProjectReference Include="..\Tools\AdbMcpTool\AdbMcpTool.Ui\AdbMcpTool.Ui.csproj" />
     <ProjectReference Include="..\Tools\EjectHelper\EjectHelper.Ui\EjectHelper.Ui.csproj" />
+    <ProjectReference Include="..\Tools\AiImageTool\AiImageTool.Ui\AiImageTool.Ui.csproj" />
     <ProjectReference Include="..\Tools\GitMirror\GitMirror.Ui\GitMirror.Ui.csproj" />
   </ItemGroup>
 

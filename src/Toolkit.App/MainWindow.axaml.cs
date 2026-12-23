@@ -251,8 +251,31 @@ public partial class MainWindow : Window
     }
 
     /// <summary>从托盘恢复：显示窗口（最小化着的先还原）并带到前台。</summary>
+    private Window? _drawingNotice;
+    internal void NotifyDrawing(string text)
+    {
+        if (_closed || !_hiddenToTray || Screens.Primary is not { } screen) return;
+        if (_tray != null) _tray.ToolTipText = "AI 绘图 · " + text;
+        _drawingNotice?.Close();
+        var area = screen.WorkingArea;
+        var popup = new Window
+        {
+            Width = 320, Height = 86, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
+            CanResize = false, WindowDecorations = WindowDecorations.None,
+            Position = new PixelPoint(area.Right - (int)(336 * screen.Scaling), area.Bottom - (int)(102 * screen.Scaling)),
+            Content = new TextBlock { Text = "AI 绘图\n" + text, Margin = new Thickness(18), FontSize = 15 }
+        };
+        _drawingNotice = popup;
+        popup.PointerPressed += (_, _) => BringToFront();
+        popup.Closed += (_, _) => _drawingNotice = null;
+        popup.Show();
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => { if (_drawingNotice == popup) popup.Close(); }, TimeSpan.FromSeconds(5));
+    }
+
     private void ShowFromTray()
     {
+        _drawingNotice?.Close();
+        if (_tray != null) _tray.ToolTipText = "系统管理工具集（单击显示主窗口）";
         if (_closed) return;
         _hiddenToTray = false;
         // 「启动后直接藏到托盘」进来的窗口还没画出来过（构造里是透明的）

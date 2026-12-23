@@ -53,7 +53,7 @@ public abstract class McpHttpServer : IDisposable
     protected abstract JsonArray BuildTools();
 
     /// <summary>执行一个工具（抛异常 = 工具级错误，转 isError 返回）。</summary>
-    protected abstract string ExecuteTool(string name, JsonElement args);
+    protected abstract McpToolResult ExecuteTool(string name, JsonElement args);
 
     /// <summary>工具执行前的记录钩子（如写入监控日志"AI 调用 xxx"）。</summary>
     protected virtual void OnToolCalled(string name, JsonElement args, string result, bool isError) { }
@@ -259,26 +259,26 @@ public abstract class McpHttpServer : IDisposable
         if (string.IsNullOrEmpty(name))
             return MakeError(id, -32602, "Invalid params: missing tool name");
 
-        string text;
+        McpToolResult result;
         bool isError;
         lock (_toolLock)
         {
             try
             {
-                text = ExecuteTool(name!, args);
+                result = ExecuteTool(name!, args);
                 isError = false;
                 _calls++;
             }
             catch (Exception ex)
             {
-                text = "错误：" + ex.Message;
+                result = new("错误：" + ex.Message);
                 isError = true;
             }
-            OnToolCalled(name!, args, text, isError);
+            OnToolCalled(name!, args, result.Text, isError);
         }
         return MakeResult(id, new JsonObject
         {
-            ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+            ["content"] = result.Content(),
             ["isError"] = isError,
         });
     }

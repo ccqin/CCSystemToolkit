@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AiImageTool.Ui.QueueWindow" Title="AI 绘图 · 任务队列" WindowStartupLocation="CenterOwner"
+        Width="850" Height="570" MinWidth="680" MinHeight="420">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+      <TextBlock Text="队列并发" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="1" Width="85" HorizontalAlignment="Left" ItemsSource="{Binding Queue.Limits}" SelectedItem="{Binding Queue.Limit, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-concurrency" AutomationProperties.Name="队列并发数"/>
+      <TextBlock Grid.Column="2" Text="{Binding Queue.Summary}" VerticalAlignment="Center"/>
+      <CheckBox Grid.Column="3" x:Name="AutoCompare" Content="双模型分列" IsChecked="{Binding Compare}" AutomationProperties.AutomationId="chk-ai-sidebyside" AutomationProperties.Name="完成后并排对比双模型"/>
+      <Button Grid.Column="4" Content="清空已结束" Command="{Binding Queue.ClearFinishedCommand}" AutomationProperties.AutomationId="btn-ai-clearjobs" AutomationProperties.Name="清空已结束任务"/>
+    </Grid>
+    <DataGrid Grid.Row="1" x:Name="Jobs" ItemsSource="{Binding Queue.Jobs}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" CanUserResizeColumns="True"
+              AutomationProperties.AutomationId="grid-ai-jobs" AutomationProperties.Name="图片生成任务">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="任务" Binding="{Binding Title}" Width="235"/>
+        <DataGridTextColumn Header="类型" Binding="{Binding Kind}" Width="76"/>
+        <DataGridTextColumn Header="状态" Binding="{Binding Label}" Width="78"/>
+        <DataGridTextColumn Header="耗时" Binding="{Binding Duration}" Width="80"/>
+        <DataGridTemplateColumn Header="提示词" Width="*">
+          <DataGridTemplateColumn.CellTemplate><DataTemplate>
+            <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" VerticalAlignment="Center"/>
+          </DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="操作" Width="145">
+          <DataGridTemplateColumn.CellTemplate><DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Button Content="取消" IsVisible="{Binding CanStop}" Command="{Binding DataContext.Queue.StopJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" AutomationProperties.AutomationId="btn-ai-stopjob" AutomationProperties.Name="取消任务"/>
+              <Button Content="重试" IsVisible="{Binding CanRetry}" Command="{Binding DataContext.Queue.RetryJobCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" AutomationProperties.AutomationId="btn-ai-retry" AutomationProperties.Name="手动重试任务"/>
+            </StackPanel>
+          </DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <SelectableTextBlock x:Name="TaskStatus" Text="{Binding Status}" VerticalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+      <Button Grid.Column="1" Content="关闭" Click="Dismiss" AutomationProperties.AutomationId="btn-ai-closequeue" AutomationProperties.Name="关闭任务队列"/>
+    </Grid>
+  </Grid>
+</Window>

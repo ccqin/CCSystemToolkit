@@ -33,6 +33,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var main = new MainViewModel();
+            var drawing = new AiImageTool.Ui.AiImageToolModule { Host = main };
             // 工具清单：新增工具时在此注册一个 ToolModule
             main.InitializeTools(
             [
@@ -46,12 +47,16 @@ public partial class App : Application
                 new SerialMcpToolModule { Host = main },
                 new FileTransferToolModule { Host = main },
                 new TelnetMcpToolModule { Host = main },
+                new AdbMcpTool.Ui.AdbMcpToolModule { Host = main },
                 new EjectHelperToolModule { Host = main },
+                drawing,
                 new GitMirrorToolModule { Host = main },
                 new LogsToolModule(main) { Host = main },
                 // 未来工具在此追加……
             ], new HomeView { DataContext = main });
-            desktop.MainWindow = new MainWindow { DataContext = main };
+            var window = new MainWindow { DataContext = main };
+            desktop.MainWindow = window;
+            drawing.TaskNotice += window.NotifyDrawing;
             // 有人又启动了一次程序（被单实例拦下的那个实例）：把窗口拿到前台。请求来自线程池线程，切回界面线程
             if (OperatingSystem.IsWindows())
             {

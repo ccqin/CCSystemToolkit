@@ -114,6 +114,10 @@ public partial class StudioView : UserControl
                 VM.Submit(request, VM.SecondModel);
             }
             else VM.Submit(request);
+            VM.Prompt = "";
+            VM.Status = VM.Compare
+                ? "已加入绘图队列：双模型对比共 2 个任务。提示词输入已清空，可继续准备下一条任务。"
+                : $"已加入绘图队列：模型 {request.Options.Model}。提示词输入已清空，可继续准备下一条任务。";
             VM.Persist();
         }
         catch (Exception ex) { VM.Status = ImageApi.Explain(ex); }

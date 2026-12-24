@@ -51,10 +51,13 @@ public partial class StudioModel : ObservableObject
     [ObservableProperty] private PromptTemplate[] _visibleTemplates = [];
     [ObservableProperty] private string _templateFilter = "";
     [ObservableProperty] private string? _templateCategory;
+    [ObservableProperty] private bool _templateFavoritesOnly;
     public string[] TemplateCategories => Templates.Select(t => t.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray();
     public int[] Counts { get; } = [1, 2, 3, 4];
     private PromptTemplate[] _templates = [];
     public PromptTemplate[] Templates { get => _templates; set { if (SetProperty(ref _templates, value)) { OnPropertyChanged(nameof(TemplateCategories)); SearchTemplates(); } } }
+    public string[] AspectRatios { get; } = ["1:1", "4:3", "3:4", "16:9", "9:16"];
+    public string[] Resolutions { get; } = ["自动", "1K", "2K"];
     public string[] Sizes { get; } = ["自动", "1024x1024", "1536x1024", "1024x1536", "1536x864", "864x1536", "1024x768", "768x1024", "自定义"];
     public string[] Qualities { get; } = ["自动", "low", "medium", "high"];
     public string[] Formats { get; } = ["自动", "png", "jpeg", "webp"];
@@ -62,8 +65,11 @@ public partial class StudioModel : ObservableObject
     [ObservableProperty] private Site[] _sites = [];
     [ObservableProperty] private Site? _selectedSite;
     [ObservableProperty] private string[] _availableModels = [];
-    [ObservableProperty] private string? _model;
-    [ObservableProperty] private string _prompt = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGenerate))] private string? _model;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGenerate))] private string _prompt = "";
+    public bool CanGenerate => !Busy && !string.IsNullOrWhiteSpace(Prompt) && SelectedSite != null && !string.IsNullOrWhiteSpace(Model);
+    [ObservableProperty] private string _aspectRatio = "1:1";
+    [ObservableProperty] private string _resolution = "自动";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Custom))] private string _size = "自动";
     public bool Custom => Size == "自定义";
     [ObservableProperty] private string _dimensions = "1024x1024";
@@ -73,7 +79,7 @@ public partial class StudioModel : ObservableObject
     [ObservableProperty] private int _count = 1;
     [ObservableProperty] private bool _remember = true;
     [ObservableProperty] private string _folder = ImageStore.DefaultFolder;
-    [ObservableProperty] private bool _busy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGenerate))] private bool _busy;
     [ObservableProperty] private string _status = "请先打开 API 设置，添加站点并测试连接。";
     public string GenerateLabel => Compare ? "对比生成" : "✨ 生成图片";
     partial void OnCompareChanged(bool value) => OnPropertyChanged(nameof(GenerateLabel));
@@ -83,6 +89,7 @@ public partial class StudioModel : ObservableObject
     [ObservableProperty] private bool _favorites;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(EmptyPreview))] private Bitmap? _preview;
     public bool EmptyPreview => Preview is null;
+    public int PromptLength => Prompt?.Length ?? 0;
     [ObservableProperty] private string _previewInfo = "";
 
     public StudioModel(IToolHost? host)
@@ -188,8 +195,10 @@ public partial class StudioModel : ObservableObject
         AvailableModels = value?.Enabled ?? [];
         Model = value?.Default;
         SecondModel = AvailableModels.FirstOrDefault(m => m != Model);
+        OnPropertyChanged(nameof(CanGenerate));
         if (value != null) Status = "就绪 · 默认参数由服务端决定。";
     }
+    partial void OnBusyChanged(bool value) => OnPropertyChanged(nameof(CanGenerate));
     partial void OnFilterChanged(string value) => Search();
     partial void OnFavoritesChanged(bool value) => Search();
     partial void OnModelChanged(string? value)
@@ -223,19 +232,46 @@ public partial class StudioModel : ObservableObject
         catch { Status = "无法打开原图，文件可能已被移动或损坏。"; }
     }
 
-    private static string Optional(string? s) => s is null or "自动" ? "" : s;
-    private Options OptionsNow() => new(Model ?? "", Custom ? Dimensions.Trim().ToLowerInvariant() : Optional(Size), Optional(Quality), Optional(Format), Optional(Background), Count);
+    private static string Optional(string? value) => value is null or "自动" ? "" : value;
+
+    private static string RatioSize(string ratio, string resolution)
+    {
+        var baseSize = resolution == "2K" ? 2048 : 1024;
+        return ratio switch
+        {
+            "4:3" => $"{baseSize}x{baseSize * 3 / 4}",
+            "3:4" => $"{baseSize * 3 / 4}x{baseSize}",
+            "16:9" => $"{baseSize}x{baseSize * 9 / 16}",
+            "9:16" => $"{baseSize * 9 / 16}x{baseSize}",
+            _ => $"{baseSize}x{baseSize}"
+        };
+    }
+
+    private string EffectiveSize => Custom ? Dimensions.Trim().ToLowerInvariant()
+        : Resolution == "自动" ? Optional(Size) : RatioSize(AspectRatio, Resolution);
+    private Options OptionsNow() => new(Model ?? "", EffectiveSize, Optional(Quality), Optional(Format), Optional(Background), Count, AspectRatio, Resolution);
     public void Persist() => SettingsStore.Set("aiimage.params", new Preferences(SelectedSite?.Id ?? Guid.Empty, OptionsNow(), Remember, Folder, Compare));
     private void Apply(Options o)
     {
         if (SelectedSite?.Enabled.Contains(o.Model) == true) Model = o.Model;
         Size = o.Size == "" ? "自动" : Sizes.Contains(o.Size) ? o.Size : "自定义";
+        AspectRatio = string.IsNullOrWhiteSpace(o.AspectRatio) ? InferRatio(o.Size) : o.AspectRatio;
+        Resolution = string.IsNullOrWhiteSpace(o.Resolution) ? "自动" : o.Resolution;
         if (Custom) Dimensions = o.Size;
         Quality = o.Quality == "" ? "自动" : o.Quality;
         Format = o.Format == "" ? "自动" : o.Format;
         Background = o.Background == "" ? "自动" : o.Background;
         Count = o.Count;
     }
+
+    private static string InferRatio(string size) => size switch
+    {
+        "1536x1024" or "1024x768" => "4:3",
+        "1024x1536" or "768x1024" => "3:4",
+        "1536x864" => "16:9",
+        "864x1536" => "9:16",
+        _ => "1:1"
+    };
 
     [RelayCommand]
     private void Restore()
@@ -315,6 +351,10 @@ public partial class StudioModel : ObservableObject
             Submit(request, SecondModel);
         }
         else Submit(request);
+        Prompt = "";
+        Status = Compare
+            ? $"已加入队列：双模型对比共 2 个任务，当前队列 {Queue.Jobs.Count(j => !j.Finished)} 个待处理。"
+            : $"已加入队列：{request.Options.Model}，当前队列 {Queue.Jobs.Count(j => !j.Finished)} 个待处理。提示词输入已清空。";
         Persist();
     }
 
@@ -328,7 +368,7 @@ public partial class StudioModel : ObservableObject
             var first = request with { Pair = Guid.NewGuid().ToString("N"), Options = request.Options with { Count = 1 } };
             Queue.Submit(first, first with { Options = first.Options with { Model = second } });
         }
-        Status = second == null ? "已提交，点击任务队列查看进度。" : "已提交两次绘图，完成后可在队列或历史中对比。";
+        Status = second == null ? $"已提交任务 #{Queue.Jobs.FirstOrDefault()?.Number ?? 0}，正在队列中处理。" : "已提交双模型对比，两个任务已加入队列。";
     }
 
     private async Task ExecuteJob(DrawingJob job, CancellationToken token)
@@ -363,11 +403,13 @@ public partial class StudioModel : ObservableObject
     {
         var query = TemplateFilter.Trim();
         VisibleTemplates = Templates.Where(t => (TemplateCategory == null || t.Category == TemplateCategory)
-            && (query.Length == 0 || $"{t.Name} {t.Category} {t.Text}".Contains(query, StringComparison.OrdinalIgnoreCase)))
+            && (!TemplateFavoritesOnly || t.Favorite)
+            && (query.Length == 0 || $"{t.Name} {t.Category} {t.Tags} {t.Text}".Contains(query, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(t => t.Favorite).ThenBy(t => t.Category).ThenBy(t => t.Name).ToArray();
     }
     partial void OnTemplateFilterChanged(string value) => SearchTemplates();
     partial void OnTemplateCategoryChanged(string? value) => SearchTemplates();
+    partial void OnTemplateFavoritesOnlyChanged(bool value) => SearchTemplates();
 
     public void SaveTemplates()
     {

@@ -33,9 +33,15 @@
             <ComboBox ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding Model, Mode=TwoWay}" ToolTip.Tip="{Binding Model}" AutomationProperties.AutomationId="combo-ai-model" AutomationProperties.Name="绘图模型"/>
             <CheckBox Content="双模型对比（调用两次）" IsChecked="{Binding Compare, Mode=TwoWay}" IsEnabled="{Binding CanCompare}" AutomationProperties.AutomationId="chk-ai-compare" AutomationProperties.Name="双模型对比"/>
             <ComboBox IsVisible="{Binding Compare}" ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding SecondModel, Mode=TwoWay}" PlaceholderText="第二个模型" AutomationProperties.AutomationId="combo-ai-secondmodel" AutomationProperties.Name="第二个绘图模型"/>
+            <TextBlock Text="高级参数" FontWeight="SemiBold" Margin="0,5,0,0"/>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+              <TextBlock Text="比例"/><TextBlock Grid.Column="1" Text="分辨率"/>
+              <ComboBox Grid.Row="1" ItemsSource="{Binding AspectRatios}" SelectedItem="{Binding AspectRatio, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-ratio" AutomationProperties.Name="图片比例"/>
+              <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-resolution" AutomationProperties.Name="分辨率档位"/>
+            </Grid>
             <Grid ColumnDefinitions="*,72" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
-              <TextBlock Text="尺寸"/><TextBlock Grid.Column="1" Text="数量"/>
-              <ComboBox Grid.Row="1" ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-size" AutomationProperties.Name="图片尺寸"/>
+              <TextBlock Text="兼容尺寸"/><TextBlock Grid.Column="1" Text="数量"/>
+              <ComboBox Grid.Row="1" ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-size" AutomationProperties.Name="兼容图片尺寸"/>
               <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Counts}" SelectedItem="{Binding Count, Mode=TwoWay}" AutomationProperties.AutomationId="combo-ai-count" AutomationProperties.Name="生成数量"/>
             </Grid>
             <TextBox IsVisible="{Binding Custom}" Text="{Binding Dimensions}" PlaceholderText="宽x高" AutomationProperties.AutomationId="input-ai-size" AutomationProperties.Name="自定义尺寸"/>
@@ -59,8 +65,12 @@
         </ScrollViewer>
       </Border>
       <GridSplitter Grid.Column="1" x:Name="LeftSplit" ResizeDirection="Columns"/>
-      <Grid Grid.Column="2" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="8" MinWidth="340">
-        <Border Classes="card" Padding="0" ClipToBounds="True" BorderBrush="{DynamicResource ButtonBackground}" BorderThickness="2">
+      <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8" MinWidth="340">
+        <Grid Grid.Row="0">
+          <TextBox Text="{Binding Prompt}" AcceptsReturn="True" TextWrapping="Wrap" Height="118" PlaceholderText="描述希望生成的画面、风格和细节…（Ctrl+Enter 快速生成）" AutomationProperties.AutomationId="input-ai-prompt" AutomationProperties.Name="提示词"/>
+          <TextBlock Text="{Binding PromptLength, StringFormat='提示词 {0} 字符'}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,8" Opacity="0.7"/>
+        </Grid>
+        <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True" BorderBrush="{DynamicResource ButtonBackground}" BorderThickness="2">
           <Grid>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" IsVisible="{Binding EmptyPreview}">
               <TextBlock FontSize="40" Text="🎨" HorizontalAlignment="Center"/>
@@ -78,7 +88,7 @@
             </Border>
           </Grid>
         </Border>
-        <WrapPanel Grid.Row="1">
+        <WrapPanel Grid.Row="2">
           <Button Classes="small" Content="适应" Click="Fit" AutomationProperties.AutomationId="btn-ai-fit" AutomationProperties.Name="适应窗口"/>
           <Button Classes="small" Content="100%" Click="Actual" AutomationProperties.AutomationId="btn-ai-actual" AutomationProperties.Name="实际大小"/>
           <Button Classes="small" Content="复制" Click="CopyImage" AutomationProperties.AutomationId="btn-ai-copy" AutomationProperties.Name="复制图片"/>
@@ -86,11 +96,10 @@
           <Button Classes="small" Content="用作参考" Click="UseRef" IsEnabled="{Binding !Busy}" AutomationProperties.AutomationId="btn-ai-useref" AutomationProperties.Name="用作参考图"/>
           <TextBlock Text="{Binding PreviewInfo}" VerticalAlignment="Center" Margin="8,0" FontSize="12"/>
         </WrapPanel>
-        <TextBox Grid.Row="2" Text="{Binding Prompt}" AcceptsReturn="True" TextWrapping="Wrap" Height="108" PlaceholderText="描述希望生成的画面、风格和细节…" AutomationProperties.AutomationId="input-ai-prompt" AutomationProperties.Name="提示词"/>
         <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
           <ComboBox x:Name="Templates" PlaceholderText="提示词模板" AutomationProperties.AutomationId="combo-ai-template" AutomationProperties.Name="提示词模板"/>
           <Button Grid.Column="1" Content="存为模板" Click="SaveTemplate" AutomationProperties.AutomationId="btn-ai-template" AutomationProperties.Name="存为模板"/>
-          <Button Grid.Column="2" Classes="accent" Content="{Binding GenerateLabel}" IsVisible="{Binding !Busy}" Click="Generate" AutomationProperties.AutomationId="btn-ai-generate" AutomationProperties.Name="生成图片"/>
+          <Button Grid.Column="2" Classes="accent" Content="{Binding GenerateLabel}" IsVisible="{Binding !Busy}" IsEnabled="{Binding CanGenerate}" ToolTip.Tip="提示词不能为空；任务提交后会加入队列并清空输入框。" Click="Generate" AutomationProperties.AutomationId="btn-ai-generate" AutomationProperties.Name="生成图片"/>
           <Button Grid.Column="2" Content="取消生成" IsVisible="{Binding Busy}" Command="{Binding CancelCommand}" AutomationProperties.AutomationId="btn-ai-cancel" AutomationProperties.Name="取消生成"/>
         </Grid>
       </Grid>

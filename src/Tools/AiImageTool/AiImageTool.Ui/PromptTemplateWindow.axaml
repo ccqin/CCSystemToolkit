@@ -4,18 +4,20 @@
   <Grid Margin="18" RowDefinitions="*,Auto" RowSpacing="12">
     <Grid ColumnDefinitions="340,8,*">
       <Border Classes="card" Padding="12">
-        <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="提示词模板" Classes="sectionTitle" VerticalAlignment="Center"/>
             <Button Grid.Column="1" Content="＋ 新建" Click="New" AutomationProperties.AutomationId="btn-ai-newtemplate" AutomationProperties.Name="新建提示词模板"/>
           </Grid>
           <TextBox Grid.Row="1" Text="{Binding TemplateFilter}" PlaceholderText="搜索名称、分类或内容" AutomationProperties.AutomationId="input-ai-templatefilter" AutomationProperties.Name="搜索模板"/>
           <ComboBox Grid.Row="2" x:Name="Category" PlaceholderText="全部分类" SelectionChanged="CategoryChanged" AutomationProperties.AutomationId="combo-ai-templatecategory" AutomationProperties.Name="筛选模板分类"/>
-          <ListBox Grid.Row="3" x:Name="Items" ItemsSource="{Binding VisibleTemplates}" SelectionChanged="SelectChanged" AutomationProperties.AutomationId="list-ai-templates" AutomationProperties.Name="提示词模板列表">
+          <CheckBox Grid.Row="3" Content="仅显示收藏" IsChecked="{Binding TemplateFavoritesOnly, Mode=TwoWay}" AutomationProperties.AutomationId="chk-ai-templatefavorites" AutomationProperties.Name="仅显示收藏模板"/>
+          <ListBox Grid.Row="4" x:Name="Items" ItemsSource="{Binding VisibleTemplates}" SelectionChanged="SelectChanged" AutomationProperties.AutomationId="list-ai-templates" AutomationProperties.Name="提示词模板列表">
             <ListBox.ItemTemplate><DataTemplate>
               <StackPanel Spacing="2" Margin="4,6">
                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding Category}" FontSize="11" Opacity="0.7"/>
+                <TextBlock Text="{Binding Tags}" FontSize="11" Opacity="0.7"/>
                 <TextBlock Text="{Binding Text}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" FontSize="12"/>
               </StackPanel>
             </DataTemplate></ListBox.ItemTemplate>
@@ -23,25 +25,29 @@
         </Grid>
       </Border>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns"/>
-      <Grid Grid.Column="2" ColumnDefinitions="105,*" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10" ColumnSpacing="9">
+      <Grid Grid.Column="2" ColumnDefinitions="105,*" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="8" ColumnSpacing="9">
         <TextBlock Text="名称" VerticalAlignment="Center"/>
         <TextBox Grid.Column="1" x:Name="TemplateName" PlaceholderText="模板名称" AutomationProperties.AutomationId="input-ai-templatename" AutomationProperties.Name="模板名称"/>
         <TextBlock Grid.Row="1" Text="分类" VerticalAlignment="Center"/>
         <TextBox Grid.Row="1" Grid.Column="1" x:Name="Group" PlaceholderText="例如：摄影、设计、壁纸" AutomationProperties.AutomationId="input-ai-templategroup" AutomationProperties.Name="模板分类"/>
-        <TextBlock Grid.Row="2" Text="提示词" VerticalAlignment="Top" Margin="0,5"/>
-        <TextBox Grid.Row="2" Grid.Column="1" x:Name="Body" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" PlaceholderText="可插入变量，例如：为 {{主体}} 设计 {{风格}} 风格的图像" AutomationProperties.AutomationId="input-ai-templatebody" AutomationProperties.Name="模板提示词"/>
-        <Grid Grid.Row="3" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="7">
+        <TextBlock Grid.Row="2" Text="标签" VerticalAlignment="Center"/>
+        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TagBox" PlaceholderText="逗号分隔：光影、电影感、产品" AutomationProperties.AutomationId="input-ai-templatetags" AutomationProperties.Name="模板标签"/>
+        <TextBlock Grid.Row="3" Text="提示词" VerticalAlignment="Top" Margin="0,5"/>
+        <TextBox Grid.Row="3" Grid.Column="1" x:Name="Body" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" PlaceholderText="可插入变量，例如：为 {{主体}} 设计 {{风格}} 风格的图像" AutomationProperties.AutomationId="input-ai-templatebody" AutomationProperties.Name="模板提示词"/>
+        <TextBlock Grid.Row="4" Grid.ColumnSpan="2" x:Name="Preview" Classes="cardLabel" TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="变量以【变量名】标出；实际应用时会逐项询问"/>
+        <Grid Grid.Row="5" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="7">
           <TextBlock x:Name="Message" Text="支持 {{名称}} 变量，可在应用模板时填写" VerticalAlignment="Center" TextWrapping="Wrap"/>
           <CheckBox Grid.Column="1" x:Name="Favorite" Content="收藏" VerticalAlignment="Center" AutomationProperties.AutomationId="chk-ai-templatefavorite" AutomationProperties.Name="收藏模板"/>
           <Button Grid.Column="2" Content="删除" Click="Delete" AutomationProperties.AutomationId="btn-ai-deletetemplate" AutomationProperties.Name="删除模板"/>
-          <Button Grid.Column="3" Content="导入 JSON" Click="Import" AutomationProperties.AutomationId="btn-ai-importtemplates" AutomationProperties.Name="导入提示词模板"/>
-          <Button Grid.Column="3" Content="导出 JSON" Click="Export" AutomationProperties.AutomationId="btn-ai-exporttemplates" AutomationProperties.Name="导出提示词模板"/>
-          <Button Grid.Column="4" Content="保存修改" Click="Save" AutomationProperties.AutomationId="btn-ai-savetemplate" AutomationProperties.Name="保存提示词模板"/>
+          <Button Grid.Column="3" Content="复制为新模板" Click="Duplicate" AutomationProperties.AutomationId="btn-ai-duplicatetemplate" AutomationProperties.Name="复制模板为新模板"/>
+          <Button Grid.Column="4" Content="导入 JSON" Click="Import" AutomationProperties.AutomationId="btn-ai-importtemplates" AutomationProperties.Name="导入提示词模板"/>
+          <Button Grid.Column="5" Content="导出 JSON" Click="Export" AutomationProperties.AutomationId="btn-ai-exporttemplates" AutomationProperties.Name="导出提示词模板"/>
+          <Button Grid.Column="6" Classes="accent" Content="保存修改" Click="Save" AutomationProperties.AutomationId="btn-ai-savetemplate" AutomationProperties.Name="保存提示词模板"/>
         </Grid>
       </Grid>
     </Grid>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-      <TextBlock Text="保存到提示词库不会自动生成；选择模板可直接填入绘图提示词。" VerticalAlignment="Center"/>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Text="可用 {{变量名}} 创建可填写字段；预览会标示变量，应用模板时支持逐项填写。" VerticalAlignment="Center"/>
       <Button Grid.Column="1" Content="返回工作台" Click="Dismiss" AutomationProperties.AutomationId="btn-ai-backtemplate" AutomationProperties.Name="返回绘图工作台"/>
       <Button Grid.Column="2" Classes="accent" Content="应用到提示词" Click="Apply" AutomationProperties.AutomationId="btn-ai-applytemplate" AutomationProperties.Name="应用模板到提示词"/>
     </Grid>

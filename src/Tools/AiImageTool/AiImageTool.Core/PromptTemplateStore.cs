@@ -14,6 +14,7 @@ public sealed record PromptTemplate(
     DateTime Created,
     DateTime Updated)
 {
+    public string Tags { get; init; } = "";
     public string DisplayName => Favorite ? "★ " + Name : Name;
     public string Variables => string.Join("、", Regex.Matches(Text, @"\{\{\s*([^{}]+?)\s*\}\}").Select(m => m.Groups[1].Value.Trim()).Distinct());
 }

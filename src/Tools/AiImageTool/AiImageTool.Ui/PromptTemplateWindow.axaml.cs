@@ -19,8 +19,7 @@ public partial class PromptTemplateWindow : Window
         DataContext = studio;
         Items.ItemsSource = studio.VisibleTemplates;
         Category.ItemsSource = new[] { "全部分类" }.Concat(studio.TemplateCategories).ToArray();
-        Items.SelectionChanged += (_, _) => SelectTemplate(Items.SelectedItem as PromptTemplate);
-        Category.ItemsSource = new[] { "全部分类" }.Concat(studio.TemplateCategories).ToArray();
+        Body.TextChanged += (_, _) => UpdateEditorSummary();
     }
 
     private void SelectChanged(object? sender, SelectionChangedEventArgs e) => SelectTemplate(Items.SelectedItem as PromptTemplate);
@@ -29,11 +28,22 @@ public partial class PromptTemplateWindow : Window
     {
         _selected = template;
         if (template == null) return;
-TemplateName.Text = template.Name;
+        TemplateName.Text = template.Name;
         Group.Text = template.Category;
+        TagBox.Text = template.Tags;
         Body.Text = template.Text;
         Favorite.IsChecked = template.Favorite;
-        Message.Text = template.Variables.Length == 0 ? "此模板没有变量" : "应用时填写：" + template.Variables;
+        Message.Text = template.Variables.Length == 0 ? "无变量 · " + template.Text.Length + " 字符" : "变量：" + template.Variables + $" · {template.Text.Length} 字符";
+        UpdateEditorSummary();
+    }
+
+    private void UpdateEditorSummary()
+    {
+        var text = Body.Text ?? "";
+        var variables = Regex.Matches(text, @"\{\{\s*([^{}]+?)\s*\}\}")
+            .Select(m => m.Groups[1].Value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        Message.Text = (variables.Length == 0 ? "无变量" : "变量：" + string.Join("、", variables)) + $" · {text.Length} 字符";
+        Preview.Text = Regex.Replace(text, @"\{\{\s*([^{}]+?)\s*\}\}", "【$1】");
     }
 
     private void RefreshList(string? selected = null)
@@ -91,8 +101,9 @@ TemplateName.Text = template.Name;
     {
         _selected = null;
         Items.SelectedItem = null;
-TemplateName.Text = "";
+                TemplateName.Text = "";
         Group.Text = "未分类";
+        TagBox.Text = "";
         Body.Text = "";
         Favorite.IsChecked = false;
         Message.Text = "支持 {{名称}} 变量";
@@ -108,12 +119,21 @@ TemplateName.Focus();
             var previous = _selected;
             var template = new PromptTemplate(previous?.Id ?? Guid.NewGuid().ToString("N"), TemplateName.Text.Trim(),
                 string.IsNullOrWhiteSpace(Group.Text) ? "未分类" : Group.Text.Trim(), Body.Text, Favorite.IsChecked == true,
-                previous?.Created ?? DateTime.Now, DateTime.Now);
+                previous?.Created ?? DateTime.Now, DateTime.Now) { Tags = TagBox.Text?.Trim() ?? "" };
             _studio.UpsertTemplate(template);
             RefreshList(template.Id);
             Message.Text = "模板已保存。";
         }
         catch (Exception ex) { Message.Text = ImageApi.Explain(ex); }
+    }
+
+    private void Duplicate(object? sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(Body.Text)) { Message.Text = "请先选择或编写一个模板。"; return; }
+        _selected = null;
+        TemplateName.Text = string.IsNullOrWhiteSpace(TemplateName.Text) ? "模板副本" : TemplateName.Text.Trim() + " - 副本";
+        Message.Text = "已复制内容；修改名称、标签或提示词后保存即可。";
+        TemplateName.Focus();
     }
 
     private async void Delete(object? sender, RoutedEventArgs e)

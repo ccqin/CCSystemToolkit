@@ -30,7 +30,8 @@ public sealed record Site(Guid Id, string Name, string Address, string Cipher, i
     }
 }
 
-public sealed record Options(string Model, string Size = "", string Quality = "", string Format = "", string Background = "", int Count = 1);
+public sealed record Options(string Model, string Size = "", string Quality = "", string Format = "", string Background = "", int Count = 1,
+    string AspectRatio = "1:1", string Resolution = "自动");
 public sealed record Discovery(string[] Models, int Status, long Milliseconds);
 
 public static class ImageApi

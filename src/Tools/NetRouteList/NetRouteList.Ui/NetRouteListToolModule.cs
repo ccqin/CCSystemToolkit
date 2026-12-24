@@ -6,7 +6,7 @@ using Toolkit.Shell;
 
 namespace NetRouteList.Ui;
 
-/// <summary>路由管理工具模块：把 NetRouteList 接入系统管理工具集。</summary>
+/// <summary>路由管理工具模块：把 NetRouteList 接入乱七八糟工具箱。</summary>
 public sealed class NetRouteListToolModule : ToolModule
 {
     /// <summary>工具显示名（同时作为统一日志的来源标记，VM 上报日志时引用）。</summary>

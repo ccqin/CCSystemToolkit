@@ -217,7 +217,7 @@ public partial class MainWindow : Window
         _tray = new TrayIcon
         {
             Icon = Icon,
-            ToolTipText = "系统管理工具集（单击显示主窗口）",
+            ToolTipText = "乱七八糟工具箱（单击显示主窗口）",
             Menu = menu,
         };
         _tray.Clicked += (_, _) => BringToFront();
@@ -275,7 +275,7 @@ public partial class MainWindow : Window
     private void ShowFromTray()
     {
         _drawingNotice?.Close();
-        if (_tray != null) _tray.ToolTipText = "系统管理工具集（单击显示主窗口）";
+        if (_tray != null) _tray.ToolTipText = "乱七八糟工具箱（单击显示主窗口）";
         if (_closed) return;
         _hiddenToTray = false;
         // 「启动后直接藏到托盘」进来的窗口还没画出来过（构造里是透明的）

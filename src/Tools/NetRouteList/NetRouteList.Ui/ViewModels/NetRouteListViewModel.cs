@@ -34,7 +34,7 @@ public sealed class SystemSnapshot
 /// <summary>路由管理工具根 ViewModel：工具内导航、全局刷新、权限、日志。</summary>
 public partial class NetRouteListViewModel : ObservableObject
 {
-    /// <summary>宿主（系统管理工具集）能力：权限状态、提权重启。</summary>
+    /// <summary>宿主（乱七八糟工具箱）能力：权限状态、提权重启。</summary>
     public IToolHost Host { get; }
 
     public RouteService Routes { get; }

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 namespace Toolkit.Shell;
 
 /// <summary>
-/// 工具模块基类：系统管理工具集中的每个工具实现一个子类，
+/// 工具模块基类：乱七八糟工具箱中的每个工具实现一个子类，
 /// 由宿主在启动时注册到工具清单并在主页展示为卡片。
 /// </summary>
 public abstract class ToolModule

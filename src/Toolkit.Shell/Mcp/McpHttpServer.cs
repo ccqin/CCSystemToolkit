@@ -152,7 +152,7 @@ public abstract class McpHttpServer : IDisposable
                     WriteJson(res, 401, new JsonObject
                     {
                         ["error"] = "unauthorized",
-                        ["message"] = "接入令牌缺失或已失效：请在「系统管理工具集」顶栏「MCP 服务」中复制带令牌的接入 URL",
+                        ["message"] = "接入令牌缺失或已失效：请在「乱七八糟工具箱」顶栏「MCP 服务」中复制带令牌的接入 URL",
                     }.ToJsonString());
                     return;
                 }

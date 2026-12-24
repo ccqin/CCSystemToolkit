@@ -1,10 +1,21 @@
-# 系统管理工具集 · 开发指南（AGENTS.md）
+# 乱七八糟工具箱 · 开发指南（AGENTS.md）
 
 面向在本仓库工作的 AI 助手与贡献者：架构约定、代码模式、构建验证流程。读完即可上手新增工具或改现有工具。
 
 ## 项目是什么
 
-基于 **Avalonia 12 + .NET 10** 的 Windows 系统管理工具合集：卡片式主页（卡片按页签分组：🛠 系统管理 / 💻 开发工具 / 🔌 MCP 服务）+ **一个工具一个模块（ToolModule）**。全部 UI 中文。仅面向 Windows（大量 P/Invoke 与注册表/ETW/COM）。
+基于 **Avalonia 12 + .NET 10** 的 Windows 系统管理工具合集：卡片式主页（卡片按页签分组：🛠 系统管理 / 💻 开发工具 / 🤖 AI 工具 / 🔌 MCP 服务）+ **一个工具一个模块（ToolModule）**。全部 UI 中文。仅面向 Windows（大量 P/Invoke 与注册表/ETW/COM）。正式产品名为 **「乱七八糟工具箱」**，内部程序集、命名空间、用户数据目录和 GitHub ZIP 发布渠道保持不变。
+
+## 商店发布约定
+
+- Microsoft Store 产品采用 **桌面 MSIX**，不是 UWP 迁移；入口为 `Windows.FullTrustApplication`，能力声明为 `runFullTrust`。
+- 当前 Partner Center 正式身份：`Name="qins.460748C99101D"`，`Publisher="CN=00588731-3034-463D-B8FD-357AAFC3D4E4"`。不要复用其他产品的 Identity，也不要把本地测试身份上传商店。
+- 商店包清单：`src/Toolkit.App/Package.appxmanifest`；打包脚本：`docs/tools/build-msix.ps1`；商店包输出到 `artifacts/SystemToolkit_<版本>_x64.msix`。
+- 生成商店上传包：`powershell -NoProfile -ExecutionPolicy Bypass -File .\docs\tools\build-msix.ps1`。版本号必须递增且第四段为 `0`，脚本会发布 `win-x64` 自包含程序、去除 PDB、创建未签名 MSIX，并解包核对身份、架构和主程序。
+- 本地自签名证书仅用于旁加载调试，不能上传 Microsoft Store；不要自动导入证书、修改系统信任或安装包。正式商店包由 Microsoft 签名。
+- 商店描述与关键词见 `docs/store-listing.md`；隐私政策正文见 `docs/privacy-policy.md`。提交 Partner Center 前必须将隐私政策发布到公开 URL，并替换文中的开发者名称、联系邮箱、公开 URL 和正式日期。
+- 应用使用的本地数据、第三方服务、MCP 回环网关、权限和凭据处理必须与隐私政策保持一致；新增数据收集、遥测、云端服务或第三方 SDK 前先更新隐私政策和商店披露。
+
 
 ## 目录结构（约定）
 
@@ -98,6 +109,19 @@ src/Toolkit.App/bin/Release/net10.0/Toolkit.App.exe   # 运行验证
 - **应用运行时会锁 bin 输出**：构建报 MSB3021/3027 先 `taskkill //IM Toolkit.App.exe //F` 再重建；**提权实例普通权限杀不掉**（拒绝访问），需要用户手动关闭后才能部署。
 - 改 Core 后如果运行时行为诡异（旧样式/旧逻辑），先怀疑**增量构建没产出新 dll**：rm -rf obj bin 后全量重建。
 - UI 改动用 uia 验证（见上节）；视觉/布局类改动截图给用户确认。
+
+### Microsoft Store / MSIX 验证
+
+- 商店路线是桌面 MSIX，不改成 UWP。正式身份来自 `src/Toolkit.App/Package.appxmanifest`：`qins.460748C99101D` / `CN=00588731-3034-463D-B8FD-357AAFC3D4E4`。
+- 从仓库根目录生成上传包：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\docs\tools\build-msix.ps1
+  ```
+  输出为 `artifacts\SystemToolkit_<版本>_x64.msix`。脚本使用 .NET 自包含 `win-x64` 发布、删除 PDB、MakeAppx 打包，并在输出前核对 Identity、Publisher、Version、架构和 `Toolkit.App.exe`。
+- 商店包不使用本地测试证书签名；正式包上传后由 Microsoft 签名。不要把 `SystemToolkit-Test.cer/.pfx` 或本地签名包上传，也不要为了测试包自动修改机器证书信任。
+- 本地测试身份若恢复使用，必须通过脚本的独立测试流程与正式包分离，不能污染正式身份和 `artifacts` 输出。
+- 商店文案在 `docs/store-listing.md`，隐私政策在 `docs/privacy-policy.md`。隐私政策必须发布为公开 URL；提交前替换占位的开发者名称、联系邮箱、公开 URL 和日期，并确保与真实本地存储、第三方连接、AI 绘图和 MCP 行为一致。
+
 
 ## 提交纪律
 

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:Toolkit.App.Views"
         x:Class="Toolkit.App.MainWindow"
-        Title="系统管理工具集"
+        Title="乱七八糟工具箱"
         Icon="/Assets/stack-icon.ico"
         Width="1280" Height="860" MinWidth="1080" MinHeight="700"
         WindowStartupLocation="CenterScreen"

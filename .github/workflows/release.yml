@@ -36,7 +36,7 @@ jobs:
           }
           $tag = "v$date.$n"
           "tag=$tag" >> $env:GITHUB_OUTPUT
-          "name=系统管理工具集 $tag" >> $env:GITHUB_OUTPUT
+          "name=乱七八糟工具箱 $tag" >> $env:GITHUB_OUTPUT
           Write-Host "本次发布 tag: $tag"
 
       - name: Build (Release, self-contained single-file)

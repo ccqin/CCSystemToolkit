@@ -14,7 +14,7 @@ internal static class SingleInstance
     // Local\ = 只在当前登录会话里有效，不同用户互不影响
     private const string MutexName = @"Local\SystemToolkit.SingleInstance";
     private const string ActivateEventName = @"Local\SystemToolkit.Activate";
-    private const string MainWindowTitle = "系统管理工具集";
+    private const string MainWindowTitle = "乱七八糟工具箱";
 
     /// <summary>前一个实例没放手的等待时间：正常情况下它只在提权重启时短暂存在</summary>
     private static readonly TimeSpan TakeOverTimeout = TimeSpan.FromSeconds(4);

@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity Name="qins.460748C99101D"
+            ProcessorArchitecture="x64"
+            Version="1.0.0.0"
+            Publisher="CN=00588731-3034-463D-B8FD-357AAFC3D4E4" />
+
+  <Properties>
+    <DisplayName>乱七八糟工具箱</DisplayName>
+    <PublisherDisplayName>qins</PublisherDisplayName>
+    <Logo>Assets\store-logo.png</Logo>
+  </Properties>
+
+  <Resources>
+    <Resource Language="zh-cn" />
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop"
+                        MinVersion="10.0.19041.0"
+                        MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+
+  <Applications>
+    <Application Id="Toolkit.App"
+                 Executable="Toolkit.App.exe"
+                 EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+          DisplayName="乱七八糟工具箱"
+          Description="Windows 系统管理、开发辅助、设备调试与 MCP 工具箱"
+          BackgroundColor="#1B1B26"
+          Square44x44Logo="Assets\icon44.png"
+          Square150x150Logo="Assets\icon150.png" />
+    </Application>
+  </Applications>
+</Package>

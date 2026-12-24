@@ -316,7 +316,7 @@ public partial class MainViewModel : ObservableObject, IToolHost
     [NotifyPropertyChangedFor(nameof(HeaderTitle))]
     private bool _isHome = true;
 
-    public string HeaderTitle => IsHome ? "系统管理工具集" : _activeToolTitle;
+    public string HeaderTitle => IsHome ? "乱七八糟工具箱" : _activeToolTitle;
 
     public bool IsElevated { get; } = ElevationHelper.IsElevated();
 

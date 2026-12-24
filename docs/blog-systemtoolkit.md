@@ -1,5 +1,5 @@
 ---
-title: 我用 Avalonia 12 + .NET 10 做了一个 Windows 系统管理工具集：模块化架构 + 8 个硬核工具
+title: 我用 Avalonia 12 + .NET 10 做了一个 Windows 乱七八糟工具箱：模块化架构 + 8 个硬核工具
 tags: [.NET, Avalonia, Windows, WPF, 系统管理]
 categories: [.NET]
 summary: 从一个路由管理工具长出来的模块化工具集：路由/ACL 权限/右键菜单/COM 扩展/启动项(服务+计划任务)/PLC 扫描/流量监控。分享 ToolModule 插件架构、ETW 按进程流量归因、StartupApproved 禁用机制等一批 Windows 硬核知识点，以及全程用 UIA 自动化调试桌面应用的工作流。

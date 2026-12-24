@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Product>乱七八糟工具箱</Product>
+    <AssemblyTitle>乱七八糟工具箱</AssemblyTitle>
+    <Version>1.0.0.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

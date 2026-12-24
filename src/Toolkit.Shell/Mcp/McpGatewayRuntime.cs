@@ -18,7 +18,7 @@ public sealed class McpGatewayRuntime
         protected override string ServerVersion => "1.0.0";
 
         protected override string Instructions =>
-            "系统管理工具集的聚合 MCP 服务（串口、文件传输等能力）。可用工具按前缀区分能力："
+            "乱七八糟工具箱的聚合 MCP 服务（串口、文件传输等能力）。可用工具按前缀区分能力："
             + "serial_* / open·close·send·read_serial_* 等属于串口能力（先 open_serial_port 打开串口）；"
             + "transfer_* / list_transfer_sites 等属于文件传输能力（FTP/SFTP/SCP）。"
             + "某能力的工具不在清单中时，说明该能力被停用或对应服务未就绪，请提示用户在工具集顶栏「MCP 服务」中启用。"

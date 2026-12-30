@@ -89,40 +89,6 @@
         <Style Selector="Button.flyoutAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource McpFlyoutActionBrush}"/>
         </Style>
-
-        <!-- 程序设置气泡里的每一行：左边说明（标题 + 小字）、右边控件 -->
-        <Style Selector="Grid.settingRow">
-            <Setter Property="Margin" Value="0,4"/>
-            <Setter Property="ColumnSpacing" Value="12"/>
-        </Style>
-        <Style Selector="Grid.settingRowSub">
-            <Setter Property="Margin" Value="16,2,0,4"/>
-        </Style>
-        <Style Selector="StackPanel.settingText">
-            <Setter Property="Spacing" Value="2"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="TextBlock.settingTitle">
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <Style Selector="TextBlock.settingHint">
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Opacity" Value="0.6"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <!-- 开关不显示 On / Off：带着字会占掉一截宽度，左边说明被挤得折行 -->
-        <Style Selector="ToggleSwitch.settingControl">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="OnContent" Value=""/>
-            <Setter Property="OffContent" Value=""/>
-        </Style>
-        <Style Selector="ComboBox.settingControl">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="MinWidth" Value="108"/>
-        </Style>
-        <Style Selector="Separator.settingSeparator">
-            <Setter Property="Margin" Value="0,6"/>
-        </Style>
     </Window.Styles>
 
     <DockPanel>
@@ -251,75 +217,14 @@
                     </Button.Flyout>
                 </Button>
 
-                <!-- 程序设置：主题、关闭按钮的行为、开机自启、MCP 自启动、退出 ===== -->
-                <Button Grid.Column="5" Classes="barbtn"
+                <!-- 程序设置：主题、关闭按钮的行为、开机自启、MCP 自启动、AI API、退出——与 MCP 设置一样是独立弹窗（AppSettingsWindow） -->
+                <Button Grid.Column="5" Classes="barbtn" Click="AppSettingsClick"
                         AutomationProperties.AutomationId="btn-appsettings" AutomationProperties.Name="程序设置"
-                        ToolTip.Tip="程序设置：主题、关闭按钮的行为、开机自动启动、MCP 自动启动、退出程序。">
+                        ToolTip.Tip="程序设置：主题、关闭按钮的行为、开机自动启动、MCP 自动启动、AI API、退出程序。">
                     <Panel>
                         <Border Background="Transparent"/>
                         <TextBlock Text="设置⚙" VerticalAlignment="Center"/>
                     </Panel>
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <!-- 四组设置：主题 / 关闭按钮 / 开机自启 / MCP；每行左边说明、右边控件（样式见 settingRow 等） -->
-                            <StackPanel x:Name="AppSettingsContent" Width="312" Spacing="2" Margin="4,8">
-                                <TextBlock Text="程序设置" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
-
-                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                                    <StackPanel Classes="settingText">
-                                        <TextBlock Classes="settingTitle" Text="主题"/>
-                                        <TextBlock Classes="settingHint" Text="界面的明暗，选了会记住"/>
-                                    </StackPanel>
-                                    <ComboBox Grid.Column="1" Classes="settingControl" ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeIndex}"
-                                              AutomationProperties.AutomationId="combo-theme" AutomationProperties.Name="主题"/>
-                                </Grid>
-
-                                <Separator Classes="settingSeparator"/>
-
-                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                                    <StackPanel Classes="settingText">
-                                        <TextBlock Classes="settingTitle" Text="✕ 关闭按钮：最小化到托盘"/>
-                                        <TextBlock Classes="settingHint" Text="关掉后，点 ✕ 直接退出程序（Alt+F4 同理）"/>
-                                    </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding CloseToTray}"
-                                                  AutomationProperties.AutomationId="chk-closetotray" AutomationProperties.Name="关闭按钮最小化到托盘"/>
-                                </Grid>
-
-                                <Separator Classes="settingSeparator"/>
-
-                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                                    <StackPanel Classes="settingText">
-                                        <TextBlock Classes="settingTitle" Text="开机自动启动"/>
-                                        <TextBlock Classes="settingHint" Text="写入当前用户的启动项，随时可以在这里关掉"/>
-                                    </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding AutoStartWithWindows}"
-                                                  AutomationProperties.AutomationId="chk-autostart" AutomationProperties.Name="开机自动启动"/>
-                                </Grid>
-                                <Grid Classes="settingRow settingRowSub" ColumnDefinitions="*,Auto" IsEnabled="{Binding AutoStartWithWindows}">
-                                    <TextBlock Classes="settingTitle" Text="启动后直接藏到托盘" VerticalAlignment="Center"
-                                               ToolTip.Tip="开机启动命令里带上 --minimized：窗口一打开就藏进托盘，不来打扰。"/>
-                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding StartInTray}"
-                                                  AutomationProperties.AutomationId="chk-startintray" AutomationProperties.Name="启动后直接藏到托盘"/>
-                                </Grid>
-
-                                <Separator Classes="settingSeparator"/>
-
-                                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                                    <StackPanel Classes="settingText">
-                                        <TextBlock Classes="settingTitle" Text="启动程序时自动启动 MCP 网关"/>
-                                        <TextBlock Classes="settingHint" Text="程序常驻托盘，AI 客户端随时能连上"/>
-                                    </StackPanel>
-                                    <ToggleSwitch Grid.Column="1" Classes="settingControl" IsChecked="{Binding McpAutoStart}"
-                                                  AutomationProperties.AutomationId="chk-mcpautostart" AutomationProperties.Name="启动程序时自动启动MCP网关"/>
-                                </Grid>
-
-                                <Separator Classes="settingSeparator"/>
-                                <Button Content="退出程序" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,6,0,0"
-                                        Click="ExitAppClick"
-                                        AutomationProperties.AutomationId="btn-exitapp" AutomationProperties.Name="退出程序"/>
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
                 </Button>
                 <Button Grid.Column="6" Classes="caption" Click="MinimizeClick"
                         AutomationProperties.AutomationId="btn-win-min" AutomationProperties.Name="最小化到托盘"

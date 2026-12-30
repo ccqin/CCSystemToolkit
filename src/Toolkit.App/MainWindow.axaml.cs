@@ -380,6 +380,18 @@ public partial class MainWindow : Window
 
     private void ExitAppClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ExitApp();
 
+    // 标题栏「设置⚙」：打开程序设置弹窗（常规 / AI API；模态、居中于主窗口，与 MCP 设置窗口同一形式）
+    private void AppSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        ((DataContext as MainViewModel)?.ShowAppSettingsCommand)?.Execute(null);
+
+    // 「退出程序」的入口在程序设置弹窗里：把退出动作注入给 ViewModel（弹窗先关自己，再调它）。
+    // DataContext 由 App 在构造之后赋值，所以在变化时接线
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is MainViewModel vm) vm.ExitRequested = ExitApp;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         // 要最大化 / 最小化之前先记下现在的位置和大小：系统随后就会把窗口挪走（位置属性的变化通知收不到，只能这样记）。

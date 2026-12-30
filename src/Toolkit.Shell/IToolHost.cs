@@ -29,4 +29,10 @@ public interface IToolHost
     /// 工具内提供入口跳转，弹窗本身由宿主实现。
     /// </summary>
     void ShowMcpSettings();
+
+    /// <summary>打开宿主「程序设置」弹窗（主题、关闭按钮的行为、开机自启、MCP 自启动等）。</summary>
+    void ShowAppSettings();
+
+    /// <summary>打开宿主「程序设置」并直接切到「AI API」页。</summary>
+    void ShowAiSettings();
 }

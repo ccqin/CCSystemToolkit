@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Toolkit.App.Views.AiCallLogWindow"
+        Title="AI API · 调用日志" Width="900" Height="560" MinWidth="680" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" CanResize="True">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="18,14,18,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+            <TextBlock Text="AI API 调用日志（仅本次运行内存保存，不含提示词和密钥）" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Content="清空" Click="ClearClick" AutomationProperties.AutomationId="btn-aiapi-logclear" AutomationProperties.Name="清空AI API调用日志"/>
+            <Button Grid.Column="2" Content="关闭" Click="CloseClick" AutomationProperties.AutomationId="btn-aiapi-logclose" AutomationProperties.Name="关闭AI API调用日志"/>
+        </Grid>
+        <ListBox x:Name="Entries" Grid.Row="1" ItemsSource="{Binding Rows}"
+                 AutomationProperties.AutomationId="list-aiapi-log" AutomationProperties.Name="AI API调用日志">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid ColumnDefinitions="155,80,*,Auto" ColumnSpacing="10" Margin="3,4">
+                        <TextBlock Text="{Binding TimeText}" FontSize="11.5" Opacity="0.65" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Operation}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Text="{Binding Model}" TextTrimming="CharacterEllipsis" FontSize="11.5"/>
+                            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11.5"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Text="{Binding DurationText}" VerticalAlignment="Center" Opacity="0.7" FontSize="11.5"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="2" Text="{Binding Endpoint}" FontSize="11" Opacity="0.55" TextTrimming="CharacterEllipsis" Margin="2,8,0,0"/>
+    </Grid>
+</Window>

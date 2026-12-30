@@ -440,6 +440,35 @@ public partial class MainViewModel : ObservableObject, IToolHost
 
     void IToolHost.ShowMcpSettings() => ShowMcpSettings();
 
+    /// <summary>
+    /// 打开「程序设置」弹窗（标题栏「设置⚙」）。DataContext 就是本对象：
+    /// 弹窗「常规」页的四项设置直接绑这里的属性，不在弹窗里另存一份。
+    /// </summary>
+    [RelayCommand]
+    private void ShowAppSettings()
+    {
+        if (AppDialogs.Owner is not { } owner) return;
+        _ = new Views.AppSettingsWindow { DataContext = this, InitialTab = Views.AppSettingsWindow.TabGeneral }.ShowDialog(owner);
+    }
+
+    void IToolHost.ShowAppSettings() => ShowAppSettings();
+
+    [RelayCommand]
+    private void ShowAiSettings()
+    {
+        if (AppDialogs.Owner is not { } owner) return;
+        _ = new Views.AppSettingsWindow { DataContext = this, InitialTab = Views.AppSettingsWindow.TabAi }.ShowDialog(owner);
+    }
+
+    void IToolHost.ShowAiSettings() => ShowAiSettings();
+
+    /// <summary>明确退出程序的动作，由主窗口注入（置 _exiting 再走应用的 Shutdown，见 MainWindow.ExitApp）。</summary>
+    public Action? ExitRequested { get; set; }
+
+    /// <summary>程序设置弹窗里的「退出程序」：弹窗先关掉自己再调这个。</summary>
+    [RelayCommand]
+    private void ExitApp() => ExitRequested?.Invoke();
+
     /// <summary>归集一条日志（IToolHost.Log 的实现，工具与宿主自身动作共用）。
     /// 消息以 ✔ / ✘ 开头自动识别为成功 / 失败级别。</summary>
     public void Log(string source, string message)

@@ -14,6 +14,7 @@ using SerialMcpTool.Ui;
 using ShellExt.Ui;
 using PlcScanner.Ui;
 using StartupMgr.Ui;
+using PiAgentConfig.Ui;
 using Toolkit.App.Services;
 using Toolkit.App.Tools;
 using Toolkit.App.ViewModels;
@@ -50,6 +51,7 @@ public partial class App : Application
                 new AdbMcpTool.Ui.AdbMcpToolModule { Host = main },
                 new EjectHelperToolModule { Host = main },
                 drawing,
+                new PiAgentConfigToolModule { Host = main },
                 new GitMirrorToolModule { Host = main },
                 new LogsToolModule(main) { Host = main },
                 // 未来工具在此追加……

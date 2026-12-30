@@ -99,6 +99,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiImageTool.Core", "src\Too
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiImageTool.Ui", "src\Tools\AiImageTool\AiImageTool.Ui\AiImageTool.Ui.csproj", "{496EC299-04CA-4EDB-BFBF-8208DA904192}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PiAgentConfig", "PiAgentConfig", "{89AB6F21-311D-419C-8589-5518AD6762EA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PiAgentConfig.Core", "src\Tools\PiAgentConfig\PiAgentConfig.Core\PiAgentConfig.Core.csproj", "{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PiAgentConfig.Ui", "src\Tools\PiAgentConfig\PiAgentConfig.Ui\PiAgentConfig.Ui.csproj", "{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -109,6 +115,22 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Debug|x64.Build.0 = Debug|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Release|x64.ActiveCfg = Release|Any CPU
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA}.Release|x64.Build.0 = Release|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Debug|x64.Build.0 = Debug|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Release|x64.ActiveCfg = Release|Any CPU
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D}.Release|x64.Build.0 = Release|Any CPU
 		{496EC299-04CA-4EDB-BFBF-8208DA904191}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{496EC299-04CA-4EDB-BFBF-8208DA904191}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{496EC299-04CA-4EDB-BFBF-8208DA904191}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -486,6 +508,8 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{18C101D1-68B8-4FA6-BDE7-2EB733AB70EA} = {89AB6F21-311D-419C-8589-5518AD6762EA}
+		{5BCAF27F-6BC2-4180-AA82-D0991BDB184D} = {89AB6F21-311D-419C-8589-5518AD6762EA}
 		{496EC299-04CA-4EDB-BFBF-8208DA904190} = {DCB6FCB8-FF92-AC57-0842-1F72A354D6B1}
 		{496EC299-04CA-4EDB-BFBF-8208DA904191} = {496EC299-04CA-4EDB-BFBF-8208DA904190}
 		{496EC299-04CA-4EDB-BFBF-8208DA904192} = {496EC299-04CA-4EDB-BFBF-8208DA904190}

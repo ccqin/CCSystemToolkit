@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:PiAgentConfig.Ui"
+             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="760"
+             x:Class="PiAgentConfig.Ui.PiAgentConfigView"
+             x:DataType="vm:PiAgentConfigViewModel">
+  <!-- 外层 ScrollViewer 占满，内层 StackPanel 写 MaxWidth + Stretch（踩坑 48：别把居中 + MaxWidth 写在同一层） -->
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="20,20,20,12">
+      <StackPanel Spacing="12" MaxWidth="1100" HorizontalAlignment="Stretch">
+
+        <TextBlock Text="Pi 子代理模型配置" FontSize="22"/>
+        <TextBlock TextWrapping="Wrap"
+                   Text="角色用途和默认思考深度从 Pi 子代理 agent 定义文件的 YAML frontmatter 读取；模型由 Pi CLI 根据 provider 配置与凭据列出。每个角色一行：可单独覆盖模型和思考深度。「AI 分析全部角色」把角色定义摘要（名称 / 描述 / 工具 / thinking，不含正文提示词）发送到程序设置里的默认 AI，得到职责说明和思考深度建议——只是建议，不会改动配置，也不会读取或显示 API key。"/>
+
+        <!-- 范围 + 配置文件路径 -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <ComboBox ItemsSource="{Binding Scopes}" SelectedIndex="{Binding ScopeIndex}" Width="120"
+                    AutomationProperties.AutomationId="combo-piagent-scope" AutomationProperties.Name="配置范围"/>
+          <TextBlock Grid.Column="1" Classes="mono" Text="{Binding PathText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     AutomationProperties.AutomationId="tb-piagent-path" AutomationProperties.Name="配置文件路径"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding ProjectDirectory}" IsEnabled="{Binding IsProject}" PlaceholderText="选择一个项目目录"
+                   AutomationProperties.AutomationId="input-piagent-project" AutomationProperties.Name="项目目录"/>
+          <Button Grid.Column="1" Content="选择项目目录…" Click="ChooseProjectClick"
+                  AutomationProperties.AutomationId="btn-piagent-project" AutomationProperties.Name="选择项目目录"/>
+        </Grid>
+
+        <!-- 操作 -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="刷新可用模型" Command="{Binding RefreshModelsCommand}"
+                  AutomationProperties.AutomationId="btn-piagent-refresh" AutomationProperties.Name="从 Pi 刷新模型目录"/>
+          <Button Content="重新载入配置" Command="{Binding ReloadCommand}"
+                  AutomationProperties.AutomationId="btn-piagent-load" AutomationProperties.Name="重新载入子代理配置"/>
+          <Button Content="AI 分析全部角色" Command="{Binding AnalyzeAllCommand}"
+                  AutomationProperties.AutomationId="btn-piagent-analyze" AutomationProperties.Name="用默认 AI 分析全部角色的用途和思考深度"/>
+          <Button Content="保存配置" Command="{Binding SaveCommand}"
+                  AutomationProperties.AutomationId="btn-piagent-save" AutomationProperties.Name="保存子代理模型和思考深度配置"/>
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="90" Height="14" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="progress-piagent-busy" AutomationProperties.Name="正在处理"/>
+        </StackPanel>
+
+        <!-- 当前范围的默认值 -->
+        <Grid ColumnDefinitions="180,*" ColumnSpacing="10">
+          <TextBlock Text="所有子代理默认模型" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding Models}" SelectedItem="{Binding DefaultModel}" HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="combo-piagent-default" AutomationProperties.Name="子代理默认模型">
+            <ComboBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <Grid ColumnDefinitions="180,*" ColumnSpacing="10">
+          <TextBlock Text="默认思考深度" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding ThinkingOptions}" SelectedItem="{Binding DefaultThinking}" HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="combo-piagent-default-thinking" AutomationProperties.Name="子代理默认思考深度">
+            <ComboBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <!-- 一个角色一行 -->
+        <TextBlock Text="单个角色" FontSize="18" Margin="0,8,0,0"/>
+        <DataGrid Name="GridRoles" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserSortColumns="True" CanUserResizeColumns="True" GridLinesVisibility="Horizontal" BorderThickness="1"
+                  AutomationProperties.AutomationId="grid-piagent-roles" AutomationProperties.Name="子代理角色表">
+          <!-- 行的 UIA 名称用角色名（默认是 ViewModel 的类型名，uia 不好找） -->
+          <DataGrid.Styles>
+            <Style Selector="DataGridRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+            </Style>
+          </DataGrid.Styles>
+          <DataGrid.Columns>
+            <!-- 角色：名字 + 来源 + 定义里的 thinking -->
+            <DataGridTemplateColumn Header="角色" Width="185" SortMemberPath="Name">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="4,4,4,4" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                               AutomationProperties.AutomationId="{Binding Name, StringFormat='tb-piagent-name-{0}'}" AutomationProperties.Name="{Binding Name}"/>
+                    <!-- 来源 + 外部 CLI 标记（模型 / 深度由它自己的 CLI 决定） -->
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Source}" FontSize="11" Opacity="0.65" VerticalAlignment="Center"/>
+                      <Border IsVisible="{Binding IsExternalCli}" CornerRadius="3" Padding="5,0" Background="{DynamicResource SystemAccentColor}" Opacity="0.85">
+                        <TextBlock Text="外部 CLI" FontSize="11" Foreground="White"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding DeclaredThinkingText}" FontSize="11" Opacity="0.65"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <!-- 用途：定义里的 description；分析过的下面补一行 AI 的中文说明 -->
+            <DataGridTemplateColumn Header="用途" Width="*" SortMemberPath="Description">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="4,4,4,4" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Description}"/>
+                    <TextBlock Text="{Binding AiPurpose, StringFormat='AI：{0}'}" TextWrapping="Wrap" IsVisible="{Binding HasAnalysis}"
+                               Foreground="{DynamicResource SystemAccentColor}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <!-- 模型 -->
+            <DataGridTemplateColumn Header="模型" Width="225">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox Margin="2" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"
+                            IsEnabled="{Binding SupportsOverride}" HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="{Binding Name, StringFormat='combo-piagent-role-{0}'}" AutomationProperties.Name="{Binding Name, StringFormat='模型：{0}'}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <!-- 思考深度 -->
+            <DataGridTemplateColumn Header="思考深度" Width="190">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <ComboBox Margin="2" ItemsSource="{Binding ThinkingOptions}" SelectedItem="{Binding SelectedThinking}"
+                            IsEnabled="{Binding SupportsOverride}" HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="{Binding Name, StringFormat='combo-piagent-thinking-{0}'}" AutomationProperties.Name="{Binding Name, StringFormat='思考深度：{0}'}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <!-- AI 建议：只是建议，不写配置；悬停看全文 -->
+            <DataGridTemplateColumn Header="AI 建议（仅供参考）" Width="285">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="4,4,4,4" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding AiToolTip}">
+                    <TextBlock Text="{Binding AiColumnText}" TextWrapping="Wrap" FontWeight="SemiBold"
+                               AutomationProperties.AutomationId="{Binding Name, StringFormat='tb-piagent-ai-{0}'}" AutomationProperties.Name="{Binding AiColumnText}"/>
+                    <TextBlock Text="{Binding AiReason}" TextWrapping="Wrap" Opacity="0.8" IsVisible="{Binding HasAnalysis}"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="tb-piagent-status" AutomationProperties.Name="状态"/>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

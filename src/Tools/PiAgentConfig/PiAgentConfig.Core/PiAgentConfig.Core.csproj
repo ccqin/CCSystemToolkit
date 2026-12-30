@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Core 可以引用 Shell（仓库约定）：AI 分析走 Shell 的全局 AI API（AiChat），不依赖宿主。 -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\..\..\Toolkit.Shell\Toolkit.Shell.csproj" /></ItemGroup>
+</Project>

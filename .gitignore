@@ -22,6 +22,7 @@ publish/
 *.sqlite
 *.bad.bak
 mcp-access*.json
+ai-profiles*.json
 transfer-sites*.json
 gitmirror-sites*.json
 gitmirror-ui*.json

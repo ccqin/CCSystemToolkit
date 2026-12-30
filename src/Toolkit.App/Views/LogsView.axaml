@@ -15,7 +15,7 @@
     <DockPanel Margin="24,18">
         <!-- 顶部：标题 + 统计 + 筛选 + 清空 -->
         <Border DockPanel.Dock="Top" Classes="card" Padding="16,10" Margin="0,0,0,12">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <TextBlock Text="📋" FontSize="20"/>
                     <TextBlock Text="操作日志" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -30,7 +30,10 @@
                           AutomationProperties.AutomationId="combo-source" AutomationProperties.Name="来源筛选"
                           ItemsSource="{Binding Sources}"
                           SelectedItem="{Binding SourceFilter}" ToolTip.Tip="按来源（工具）筛选日志。"/>
-                <Button Grid.Column="5" Content="清空" Command="{Binding ClearLogsCommand}" Margin="12,0,0,0"
+                <Button Grid.Column="5" Content="AI 解释" Command="{Binding ExplainCommand}" IsEnabled="{Binding HasSelectedEntry}"
+                        Margin="8,0,0,0" ToolTip.Tip="将选中日志发送到默认 AI 服务解释；请确认日志中不含敏感信息。"
+                        AutomationProperties.AutomationId="btn-logs-ai-explain" AutomationProperties.Name="AI解释选中日志"/>
+                <Button Grid.Column="6" Content="清空" Command="{Binding ClearLogsCommand}" Margin="8,0,0,0"
                         AutomationProperties.AutomationId="btn-clear-logs"
                         ToolTip.Tip="清空当前已归集的日志（不影响工具内部各自的日志）。"/>
             </Grid>
@@ -41,8 +44,16 @@
                    Opacity="0.5" Margin="6,16" HorizontalAlignment="Center"
                    IsVisible="{Binding View.Count, Converter={x:Static vm:Converters.CountIsZero}}"/>
 
+        <Border DockPanel.Dock="Bottom" Classes="card" Margin="0,10,0,0" Padding="12,8">
+            <Grid RowDefinitions="Auto,Auto" RowSpacing="5">
+                <TextBlock Text="AI 解释" FontWeight="SemiBold"/>
+                <TextBlock Grid.Row="1" Text="{Binding AiExplanation}" TextWrapping="Wrap" MaxHeight="110"
+                           AutomationProperties.AutomationId="tb-logs-ai-explanation" AutomationProperties.Name="AI日志解释结果"/>
+            </Grid>
+        </Border>
+
         <!-- 日志列表（最新在前，与主页状态栏 Flyout 一致） -->
-        <ListBox ItemsSource="{Binding View}" FontFamily="Cascadia Mono,Consolas" Background="Transparent"
+        <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding SelectedEntry}" FontFamily="Cascadia Mono,Consolas" Background="Transparent"
                  AutomationProperties.AutomationId="list-logs" AutomationProperties.Name="日志列表">
             <ListBox.ItemTemplate>
                 <DataTemplate>

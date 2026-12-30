@@ -3,7 +3,9 @@ using System.Collections.Specialized;
 using System.Windows.Input;
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Toolkit.Shell;
+using Toolkit.Shell.Ai;
 
 namespace Toolkit.App.ViewModels;
 
@@ -22,6 +24,12 @@ public partial class LogsViewModel : ObservableObject
 
     [ObservableProperty]
     private string _sourceFilter = "全部";
+
+    [ObservableProperty] private ToolLogEntry? _selectedEntry;
+    [ObservableProperty] private string _aiExplanation = "选择一条日志后可让 AI 解释。会把所选日志文本发送到默认 AI 服务。";
+    [ObservableProperty] private bool _isExplaining;
+    public bool HasSelectedEntry => SelectedEntry is not null;
+    partial void OnSelectedEntryChanged(ToolLogEntry? value) => OnPropertyChanged(nameof(HasSelectedEntry));
 
     /// <summary>来源筛选候选（"全部" + 日志中出现过的来源，随日志动态维护）。</summary>
     public ObservableCollection<string> Sources { get; } = ["全部"];
@@ -47,6 +55,27 @@ public partial class LogsViewModel : ObservableObject
     partial void OnLevelFilterChanged(string value) => View.Refresh();
 
     partial void OnSourceFilterChanged(string value) => View.Refresh();
+
+    [RelayCommand]
+    private async Task ExplainAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedEntry is not { } entry) return;
+        IsExplaining = true;
+        try
+        {
+            var prompt = $"请用中文解释下面这条本地程序操作日志的含义，指出可能原因和下一步排查方向。只根据日志提供的信息，不要猜测为确定事实；不要执行操作，也不要要求用户粘贴凭据。\n\n时间：{entry.Time:yyyy-MM-dd HH:mm:ss}\n来源：{entry.Source}\n级别：{LevelName(entry.Level)}\n内容：{entry.Message}";
+            var result = await AiChat.AskAsync(prompt,
+                "你是 Windows 系统管理工具的故障解释助手。解释要简洁、谨慎，特别标明日志里没有证据的推断。", cancellationToken);
+            AiExplanation = result.Text;
+        }
+        catch (AiNotConfiguredException)
+        {
+            AiExplanation = "尚未配置默认 AI API。正在打开设置窗口…";
+            _main.ShowAiSettingsCommand.Execute(null);
+        }
+        catch (Exception ex) { AiExplanation = "AI 解释失败：" + AiClient.Explain(ex); }
+        finally { IsExplaining = false; }
+    }
 
     private bool Filter(object obj)
     {

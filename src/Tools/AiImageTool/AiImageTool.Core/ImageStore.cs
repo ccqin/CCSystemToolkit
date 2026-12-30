@@ -6,6 +6,8 @@ namespace AiImageTool.Core;
 public sealed record Work(string Id, DateTime Created, Guid SiteId, string SiteName, Options Options,
     string Prompt, string File, double Seconds, int References, bool Favorite = false, string? Pair = null, string? Parent = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PromptPreview => string.IsNullOrWhiteSpace(Prompt) ? "（未记录提示词）" : Prompt.ReplaceLineEndings(" ").Trim();
     public string Label => $"{(Favorite ? "★ " : "")}{Created:MM-dd HH:mm} · {Options.Model}";
     public string ShortLabel => $"{(Favorite ? "★ " : "")}{Created:HH:mm}{(Pair != null ? " · 对比" : "")}";
     private static string Value(string s) => s.Length == 0 ? "自动" : s;

@@ -38,6 +38,7 @@ public partial class SiteWindow : Window
         OnlyImages.IsCheckedChanged += (_, _) => Filter();
         Address.TextChanging += (_, _) => ResetStatus();
         Secret.TextChanging += (_, _) => ResetStatus();
+        Deactivated += (_, _) => SetKeyVisible(false);
         Closed += (_, _) => _request?.Cancel();
         if (_sites.Count == 0) LoadSite(Site.New());
         else Sites.SelectedItem = studio.SelectedSite ?? _sites[0];
@@ -49,8 +50,19 @@ public partial class SiteWindow : Window
         foreach (var row in _rows) row.State = "未测试";
     }
 
+    private void ToggleKey(object? sender, RoutedEventArgs e) => SetKeyVisible(!Secret.RevealPassword);
+
+    private void SetKeyVisible(bool visible)
+    {
+        Secret.RevealPassword = visible;
+        var label = visible ? "隐藏密钥" : "显示密钥";
+        ToolTip.SetTip(RevealKey, label);
+        AutomationProperties.SetName(RevealKey, label);
+    }
+
     private void LoadSite(Site site)
     {
+        SetKeyVisible(false);
         _draft = site;
         SiteName.Text = site.Name;
         Address.Text = site.Address;

@@ -247,8 +247,12 @@ public partial class StudioModel : ObservableObject
         };
     }
 
+    public string RequestSize => EffectiveSize;
     private string EffectiveSize => Custom ? Dimensions.Trim().ToLowerInvariant()
-        : Resolution == "自动" ? Optional(Size) : RatioSize(AspectRatio, Resolution);
+        : RatioSize(AspectRatio, Resolution == "2K" ? "2K" : "1K");
+    partial void OnAspectRatioChanged(string value) => OnPropertyChanged(nameof(RequestSize));
+    partial void OnResolutionChanged(string value) => OnPropertyChanged(nameof(RequestSize));
+    partial void OnDimensionsChanged(string value) => OnPropertyChanged(nameof(RequestSize));
     private Options OptionsNow() => new(Model ?? "", EffectiveSize, Optional(Quality), Optional(Format), Optional(Background), Count, AspectRatio, Resolution);
     public void Persist() => SettingsStore.Set("aiimage.params", new Preferences(SelectedSite?.Id ?? Guid.Empty, OptionsNow(), Remember, Folder, Compare));
     private void Apply(Options o)
@@ -379,16 +383,40 @@ public partial class StudioModel : ObservableObject
         job.State = JobState.Saving;
         job.Message = "正在保存…";
         var seconds = job.Watch.Elapsed.TotalSeconds;
+        List<string> mismatches = [];
         foreach (var bytes in results)
         {
+            string? mismatch = null;
+            try
+            {
+                using var stream = new MemoryStream(bytes, writable: false);
+                using var bitmap = new Bitmap(stream);
+                if (ExpectedRatio(r.Options.AspectRatio) is { } expected &&
+                    Math.Abs(bitmap.PixelSize.Width * expected.Denominator - bitmap.PixelSize.Height * expected.Numerator) > Math.Max(bitmap.PixelSize.Width, bitmap.PixelSize.Height))
+                    mismatch = $"{bitmap.PixelSize.Width}×{bitmap.PixelSize.Height}（期望 {r.Options.AspectRatio}）";
+            }
+            catch { /* ImageApi 已验证格式；尺寸检查失败不阻断保存。 */ }
             var work = await Task.Run(() => ImageStore.Save(r.Site, r.Options, r.Remember ? r.Prompt : "", r.Images.Length,
                 seconds, r.Folder, bytes, r.Pair, r.Parent));
             _history.Insert(0, work);
             job.Result ??= work;
+            if (mismatch != null) mismatches.Add(mismatch);
             Search();
         }
-        job.Message = $"已保存 {results.Count} 张图片";
+        job.Message = mismatches.Count == 0
+            ? $"已保存 {results.Count} 张图片"
+            : $"已保存 {results.Count} 张图片；有 {mismatches.Count} 张实际比例不符：{string.Join("、", mismatches)}";
     }
+
+    private static (int Numerator, int Denominator)? ExpectedRatio(string ratio) => ratio switch
+    {
+        "4:3" => (4, 3),
+        "3:4" => (3, 4),
+        "16:9" => (16, 9),
+        "9:16" => (9, 16),
+        "1:1" => (1, 1),
+        _ => null
+    };
 
     private void JobEnded(DrawingJob job)
     {

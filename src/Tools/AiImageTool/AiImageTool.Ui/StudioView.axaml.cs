@@ -20,7 +20,7 @@ public partial class StudioView : UserControl
     private double _scale = 1;
     private Vector _offset;
     private Point? _drag;
-    private double _leftWidth = 260, _rightWidth = 230;
+    private double _leftWidth = 260, _rightWidth = 250;
 
     public StudioView()
     {
@@ -43,9 +43,10 @@ public partial class StudioView : UserControl
         var widths = SettingsStore.Get<double[]>("aiimage.widths");
         if (widths is { Length: 2 })
         {
-            Layout.ColumnDefinitions[0].Width = new GridLength(_leftWidth = Math.Clamp(widths[0], 222, 320));
-            Layout.ColumnDefinitions[4].Width = new GridLength(_rightWidth = Math.Clamp(widths[1], 205, 320));
+            _leftWidth = widths[0];
+            _rightWidth = widths[1];
         }
+        Layout.SizeChanged += (_, _) => FitColumns();
         LeftSplit.DragCompleted += (_, _) => SaveWidths();
         RightSplit.DragCompleted += (_, _) => SaveWidths();
         AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
@@ -77,8 +78,23 @@ public partial class StudioView : UserControl
         };
     }
 
+    private void FitColumns()
+    {
+        var cols = Layout.ColumnDefinitions;
+        cols[0].MinWidth = Left.IsVisible ? 222 : 0;
+        cols[4].MinWidth = Right.IsVisible ? 210 : 0;
+        cols[1].Width = new GridLength(Left.IsVisible ? 8 : 0);
+        cols[3].Width = new GridLength(Right.IsVisible ? 8 : 0);
+        var space = Layout.Bounds.Width - cols[2].MinWidth - cols[1].Width.Value - cols[3].Width.Value;
+        var left = Left.IsVisible ? Math.Max(cols[0].MinWidth, Math.Min(_leftWidth, space - cols[4].MinWidth)) : 0;
+        var right = Right.IsVisible ? Math.Max(cols[4].MinWidth, Math.Min(_rightWidth, space - left)) : 0;
+        cols[0].Width = new GridLength(left);
+        cols[4].Width = new GridLength(right);
+    }
+
     private void SaveWidths()
     {
+        Layout.UpdateLayout();
         if (Left.IsVisible) _leftWidth = Layout.ColumnDefinitions[0].ActualWidth;
         if (Right.IsVisible) _rightWidth = Layout.ColumnDefinitions[4].ActualWidth;
         SettingsStore.Set("aiimage.widths", new[] { _leftWidth, _rightWidth });
@@ -86,12 +102,12 @@ public partial class StudioView : UserControl
     private void ToggleLeft(object? sender, RoutedEventArgs e)
     {
         Left.IsVisible = LeftSplit.IsVisible = !Left.IsVisible;
-        Layout.ColumnDefinitions[0].Width = new GridLength(Left.IsVisible ? _leftWidth : 0);
+        FitColumns();
     }
     private void ToggleRight(object? sender, RoutedEventArgs e)
     {
         Right.IsVisible = RightSplit.IsVisible = !Right.IsVisible;
-        Layout.ColumnDefinitions[4].Width = new GridLength(Right.IsVisible ? _rightWidth : 0);
+        FitColumns();
     }
     private async void ShowLog(object? sender, RoutedEventArgs e) => await new CallLogWindow().ShowDialog(Owner);
     private async void ShowTemplates(object? sender, RoutedEventArgs e) => await new PromptTemplateWindow(VM).ShowDialog(Owner);
@@ -280,6 +296,72 @@ public partial class StudioView : UserControl
         try { if (VM.Preview is { } bitmap) { await Owner.Clipboard!.SetBitmapAsync(bitmap); VM.Status = "已复制图片。"; } }
         catch (Exception ex) { VM.Status = ImageApi.Explain(ex); }
     }
+
+    private void ImageRightClick(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(sender as Visual ?? this).Properties.PointerUpdateKind != PointerUpdateKind.RightButtonPressed) return;
+        var work = sender == Picture ? VM.Current : (sender as Control)?.DataContext as Work;
+        if (work == null) return;
+        e.Handled = true;
+        CreateImageMenu(work).Open((Control)sender!);
+    }
+
+    private ContextMenu CreateImageMenu(Work work)
+    {
+        var menu = new ContextMenu();
+        void Add(string id, string label, Func<Task> action, bool enabled = true)
+        {
+            var item = new MenuItem { Header = label, IsEnabled = enabled };
+            AutomationProperties.SetAutomationId(item, "menu-ai-" + id);
+            AutomationProperties.SetName(item, label);
+            item.Click += async (_, _) =>
+            {
+                try { await action(); }
+                catch (Exception ex) { VM.Status = ImageApi.Explain(ex); }
+            };
+            menu.Items.Add(item);
+        }
+        async Task Copy(string text, string message)
+        {
+            await Owner.Clipboard!.SetTextAsync(text);
+            VM.Status = message;
+        }
+        var recorded = !string.IsNullOrWhiteSpace(work.Prompt);
+        Add("viewprompt", "查看完整提示词", () => ShowPrompt(work.Prompt), recorded);
+        Add("copyprompt", "复制提示词", () => Copy(work.Prompt, "已复制提示词。"), recorded);
+        Add("reuseprompt", "复用提示词", () =>
+        {
+            VM.Prompt = work.Prompt;
+            VM.Status = "已复用提示词，生成参数保持不变。";
+            return Task.CompletedTask;
+        }, recorded);
+        menu.Items.Add(new Separator());
+        Add("openimage", "打开图片", () => { OpenImage(work.File); return Task.CompletedTask; });
+        Add("locateimage", "打开图片位置", () => { OpenImageLocation(work.File); return Task.CompletedTask; });
+        Add("copypath", "复制图片路径", () => Copy(work.File, "已复制图片路径。"));
+        return menu;
+    }
+
+    private Task ShowPrompt(string prompt)
+    {
+        var text = new TextBox { Text = prompt, IsReadOnly = true, AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12) };
+        AutomationProperties.SetAutomationId(text, "input-ai-fullprompt");
+        AutomationProperties.SetName(text, "完整提示词");
+        return new Window { Title = "完整提示词", Width = 560, Height = 360,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = text }.ShowDialog(Owner);
+    }
+
+    private static void OpenImage(string path)
+    {
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private static void OpenImageLocation(string path)
+    {
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+    }
+
     private async void SaveAs(object? sender, RoutedEventArgs e)
     {
         if (VM.Current is not { } work) return;

@@ -19,7 +19,18 @@
         <TextBlock Grid.Row="1" Text="Base URL" VerticalAlignment="Center"/>
         <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="Address" PlaceholderText="https://api.example.com/v1" AutomationProperties.AutomationId="input-ai-url" AutomationProperties.Name="API 地址"/>
         <TextBlock Grid.Row="2" Text="API Key" VerticalAlignment="Center"/>
-        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="Secret" PasswordChar="●" PlaceholderText="使用 Windows 当前账户加密保存" AutomationProperties.AutomationId="input-ai-key" AutomationProperties.Name="API 密钥"/>
+        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="Secret" PasswordChar="●" IsUndoEnabled="False" PlaceholderText="使用 Windows 当前账户加密保存" AutomationProperties.AutomationId="input-ai-key" AutomationProperties.Name="API 密钥">
+          <TextBox.InnerRightContent>
+            <Button x:Name="RevealKey" Click="ToggleKey" Width="32" Height="28" Padding="0" Background="Transparent" BorderThickness="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="显示密钥"
+                    AutomationProperties.AutomationId="btn-ai-revealkey" AutomationProperties.Name="显示密钥">
+              <Grid Width="20" Height="20">
+                <Path Stroke="{Binding Foreground, ElementName=RevealKey}" StrokeThickness="1.5" Data="M1,10 Q10,-3 19,10 Q10,23 1,10 Z M13,10 A3,3 0 1 1 7,10 A3,3 0 1 1 13,10 Z"/>
+                <Path IsVisible="{Binding RevealPassword, ElementName=Secret}" Stroke="{Binding Foreground, ElementName=RevealKey}" StrokeThickness="1.8" Data="M2,2 L18,18"/>
+              </Grid>
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
       </Grid>
       <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
         <Button x:Name="Check" Classes="accent" Content="测试连接并获取模型" Click="Discover" AutomationProperties.AutomationId="btn-ai-check" AutomationProperties.Name="测试连接并获取模型"/>
